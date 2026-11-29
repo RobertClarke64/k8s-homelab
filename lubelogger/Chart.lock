@@ -1,9 +1,9 @@
 dependencies:
 - name: lubelogger
   repository: https://anza-labs.github.io/charts
-  version: 1.4.10
+  version: 1.4.11
 - name: cluster
   repository: https://cloudnative-pg.github.io/charts
   version: 0.9.0
-digest: sha256:884cb0bf41503d6692931df7c785005005120183f1b8056c5bb177c02e9c2cd5
-generated: "2026-11-11T17:48:45.99436775Z"
+digest: sha256:1e25df2e1d89c69e7520a7db8c7682c728ccfa90d027f03702fa34afff6aa3a3
+generated: "2026-11-29T23:53:10.403718442Z"
