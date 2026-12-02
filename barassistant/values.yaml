@@ -27,7 +27,7 @@ server:
   image:
     repository: barassistant/server
     pullPolicy: IfNotPresent
-    tag: "6.12.1"
+    tag: "6.14.0"
 
   env:
     - name: APP_URL
@@ -127,7 +127,7 @@ search:
   image:
     repository: getmeili/meilisearch
     pullPolicy: IfNotPresent
-    tag: "v1.57.0"
+    tag: "v1.59.0"
 
   env:
     - name: MEILI_NO_ANALYTICS
@@ -211,7 +211,7 @@ saltrim:
   image:
     repository: barassistant/salt-rim
     pullPolicy: IfNotPresent
-    tag: "5.11.0"
+    tag: "5.13.0"
 
   env:
     - name: API_URL
@@ -276,7 +276,7 @@ redis:
   image:
     repository: redis
     pullPolicy: IfNotPresent
-    tag: "8.10.3"
+    tag: "8.12.0"
 
   env:
     - name: ALLOW_EMPTY_PASSWORD
