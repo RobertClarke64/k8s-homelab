@@ -1,9 +1,9 @@
 dependencies:
 - name: geopulse
   repository: https://tess1o.github.io/geopulse/charts
-  version: 2.4.0
+  version: 2.5.1
 - name: cluster
   repository: https://cloudnative-pg.github.io/charts
   version: 0.9.0
-digest: sha256:9eed18662f3642fa691dcdc430ab6fa5a1e8d135d749123203de60b3d2b824b8
-generated: "2026-11-19T21:18:30.091136843Z"
+digest: sha256:16ee618ccdd6fd7c7089c5724afd1bf859ad373a82cf647c241487bb1e4ebe60
+generated: "2026-12-01T10:33:52.01328253Z"
