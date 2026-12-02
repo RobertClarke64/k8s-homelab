@@ -1,6 +1,6 @@
 dependencies:
 - name: prometheus
   repository: oci://ghcr.io/prometheus-community/charts
-  version: 29.49.0
-digest: sha256:15e5a51560a24973f8fe054e64c4bd5b5ffe9cd5ec6e85975f9b36f2c2ef064a
-generated: "2026-11-22T19:18:45.565373834Z"
+  version: 31.0.1
+digest: sha256:e4d1fa28ddb5fe44f8a4cf53e04995c00285830e39d6f2a91d654c4a3ecc4a7a
+generated: "2026-12-02T08:38:52.053210505Z"
