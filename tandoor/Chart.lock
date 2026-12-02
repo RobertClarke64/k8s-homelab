@@ -1,6 +1,6 @@
 dependencies:
 - name: tandoor-recipes
   repository: oci://oci.trueforge.org/truecharts
-  version: 22.2.6
-digest: sha256:381017a8d5ff660cfc3947898940fdabb3b2a2263bd0fa869caf219d65ca523a
-generated: "2026-11-18T21:17:41.705624518Z"
+  version: 23.0.2
+digest: sha256:94f338b4d648ab8abb9c9b0b0e98b9bc32d610705fde42b8737f0c30bcf01fa1
+generated: "2026-12-01T10:34:40.885600371Z"
