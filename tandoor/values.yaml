@@ -30,11 +30,14 @@ tandoor-recipes:
                   key: SECRET_KEY
                   expandObjectName: false
 
-  cnpg:
-    main:
-      cluster:
-        instances: 1
-        storage:
-          storageClass: unraid-nfs-named
-        walStorage:
-          storageClass: unraid-nfs-named
+  dependencies:
+    postgresql:
+      operator:
+        # Old data is on a bullseye image; move to 16 trixie before upgrading to 18.
+        pgVersion: 16
+        cluster:
+          instances: 1
+          storage:
+            storageClass: unraid-nfs-named
+          walStorage:
+            storageClass: unraid-nfs-named
