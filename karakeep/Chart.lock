@@ -1,6 +1,6 @@
 dependencies:
 - name: karakeep
   repository: https://karakeep-app.github.io/helm-charts
-  version: 0.35.1
-digest: sha256:5f56f35d60a5db35dcc49d7979620fa32072c233f8ab39d6c9eb3d6e5ec5be4b
-generated: "2026-11-23T00:41:30.476096961Z"
+  version: 0.36.0
+digest: sha256:62091ed7678290e62f08074014d7cd8c9c0e45ffda76d12eb4e4cf92adb91399
+generated: "2026-12-06T03:54:01.091150025Z"
