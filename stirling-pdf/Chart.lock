@@ -1,6 +1,6 @@
 dependencies:
 - name: stirling-pdf-chart
   repository: https://stirling-tools.github.io/Stirling-PDF-chart
-  version: 4.0.0
-digest: sha256:302ac345356445cf2825e9961c8a72dcf29c7d0281c44ff4be0a3cfd492f3b56
-generated: "2026-10-21T19:38:05.656279146Z"
+  version: 4.1.0
+digest: sha256:bced7a8bb14adbbfe8004b2a15dccb3743c5311a3101ed7ab89855fbb4e42d59
+generated: "2026-12-09T02:26:02.545207665Z"
