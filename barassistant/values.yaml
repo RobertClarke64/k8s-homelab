@@ -27,7 +27,7 @@ server:
   image:
     repository: barassistant/server
     pullPolicy: IfNotPresent
-    tag: "6.14.0"
+    tag: "6.16.0"
 
   env:
     - name: APP_URL
