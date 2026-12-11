@@ -125,3 +125,6 @@ dashboards:
     url: "https://grafana.com/api/dashboards/19975/revisions/4/download"
   argocd-application-overview:
     url: "https://grafana.com/api/dashboards/19974/revisions/4/download"
+  # Built on ClickHouse. file is a path in this chart, inlined as the dashboard JSON
+  argocd-clickhouse:
+    file: dashboards/argocd-overview.json
