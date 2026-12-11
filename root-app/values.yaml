@@ -26,6 +26,10 @@ applications:
     chart: csi-driver-nfs
     targetRevision: 4.13.6
     namespace: kube-system
+    valuesObject:
+      controller:
+        # No VolumeSnapshot CRDs are installed, so the snapshotter sidecar only logged list errors
+        enableSnapshotter: false
   cyberchef: {}
   dvinyl: {}
   external-secrets:
