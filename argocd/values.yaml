@@ -31,11 +31,9 @@ argo-cd:
       serviceMonitor:
         enabled: true
 
+  # Nothing in argocd-cm configures dex or OIDC, so it only ran to fail its own metrics scrape
   dex:
-    metrics:
-      enabled: true
-      serviceMonitor:
-        enabled: true
+    enabled: false
 
   redis:
     metrics:
