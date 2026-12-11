@@ -80,3 +80,6 @@ dashboards:
   observability-health:
     folder: Observability
     file: dashboards/observability-health.json
+  home-energy:
+    folder: Home
+    file: dashboards/home-energy.json

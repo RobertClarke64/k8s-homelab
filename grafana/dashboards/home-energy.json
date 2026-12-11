@@ -1,0 +1,1554 @@
+{
+  "uid": "energy-clickhouse",
+  "title": "Home / Energy",
+  "description": "Electricity, gas, devices and heating from Home Assistant, stored in ClickHouse",
+  "tags": [
+    "home-assistant",
+    "energy",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Today",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Power now",
+      "description": "Whole-house electricity draw from the smart meter",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, 'power' AS g, avg(Value) * 1000 AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_power_kw' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_power' AND $__timeFilter(TimeUnix) GROUP BY t ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2000
+              },
+              {
+                "color": "red",
+                "value": 5000
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Electricity today",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT e_kwh FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Electricity cost today",
+      "description": "Today's import at the current unit rate, plus the daily standing charge",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT e_kwh * e_rate + e_sc FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Gas today",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT g_kwh FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Gas cost today",
+      "description": "Today's import at the current unit rate, plus the daily standing charge",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT g_kwh * g_rate + g_sc FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Total cost today",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT e_kwh * e_rate + e_sc + g_kwh * g_rate + g_sc FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Month to date (estimate)",
+      "description": "This month's import at today's unit rates, plus a standing charge for each day so far. Rate changes during the month aren't reflected",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT e_month * e_rate + g_month * g_rate + (e_sc + g_sc) * toDayOfMonth(toTimeZone($__toTime, 'Europe/London')) FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_this_month') AS e_month, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_this_month') AS g_month FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_this_month', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_this_month', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Electricity this month",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT e_month FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_this_month') AS e_month, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_this_month') AS g_month FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_this_month', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_this_month', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Gas this month",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT g_month FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_this_month') AS e_month, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_this_month') AS g_month FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_this_month', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_this_month', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Tariff",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 5,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT fuel, unit_rate, standing_charge FROM (SELECT 'Electricity' AS fuel, e_rate AS unit_rate, e_sc AS standing_charge FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime) UNION ALL SELECT 'Gas', g_rate, g_sc FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_today') AS e_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate') AS e_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge') AS e_sc, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_today') AS g_kwh, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AS g_rate, argMaxIf(Value, TimeUnix, MetricName = 'hass_sensor_monetary_gbp' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') AS g_sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND TimeUnix BETWEEN $__toTime - INTERVAL 10 MINUTE AND $__toTime)) ORDER BY fuel"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "unit_rate"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyGBP"
+              },
+              {
+                "id": "decimals",
+                "value": 4
+              },
+              {
+                "id": "displayName",
+                "value": "\u00a3 per kWh"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "standing_charge"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyGBP"
+              },
+              {
+                "id": "decimals",
+                "value": 4
+              },
+              {
+                "id": "displayName",
+                "value": "standing per day"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Over time",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Power: devices and rest of house",
+      "description": "Smart plugs separately, and the meter's total minus those plugs as the rest of the house",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, value FROM ((SELECT $__timeInterval(TimeUnix) AS t, replaceRegexpOne(Attributes['friendly_name'], ' (Power|Plug Current consumption|Current consumption)$', '') AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_power_w' AND $__timeFilter(TimeUnix) GROUP BY t, g) UNION ALL (SELECT t, 'Rest of house' AS g, greatest(house - devices, 0) AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, avg(Value) * 1000 AS house FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_power_kw' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_power' AND $__timeFilter(TimeUnix) GROUP BY t) AS h INNER JOIN (SELECT t, sum(v) AS devices FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['entity'] AS e, avg(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_power_w' AND $__timeFilter(TimeUnix) GROUP BY t, e) GROUP BY t) AS d USING (t))) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Energy per interval",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "30m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(d) AS value FROM (SELECT t, g, if(v >= pv, v - pv, v) AS d FROM (SELECT t, g, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, if(Attributes['entity'] LIKE '%gas%', 'Gas', 'Electricity') AS g, Attributes['entity'] AS e, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import', 'sensor.glow_ihd_smart_meter_gas_import') AND $__timeFilter(TimeUnix) GROUP BY t, g, e) WINDOW w AS (PARTITION BY e ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0)) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Cost per interval",
+      "description": "Unit cost only. Standing charges are in the daily view",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "30m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(d * rate) AS value FROM (SELECT t, g, if(v >= pv, v - pv, v) AS d FROM (SELECT t, g, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, if(Attributes['entity'] LIKE '%gas%', 'Gas', 'Electricity') AS g, Attributes['entity'] AS e, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import', 'sensor.glow_ihd_smart_meter_gas_import') AND $__timeFilter(TimeUnix) GROUP BY t, g, e) WINDOW w AS (PARTITION BY e ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0)) AS u INNER JOIN (SELECT $__timeInterval(TimeUnix) AS t, if(Attributes['entity'] LIKE '%gas%', 'Gas', 'Electricity') AS g, avg(Value) AS rate FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate') AND $__timeFilter(TimeUnix) GROUP BY t, g) AS r USING (t, g) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Energy by day",
+      "description": "From the meter's daily totals. The current day is still in progress",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT toDateTime(toStartOfDay(TimeUnix, 'Europe/London')) AS t, if(Attributes['entity'] LIKE '%gas%', 'Gas', 'Electricity') AS g, max(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_gas_import_today') AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Cost by day",
+      "description": "Unit cost plus the standing charge for each day",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, kwh * rate + sc AS value FROM (SELECT toDateTime(toStartOfDay(TimeUnix, 'Europe/London')) AS t, if(Attributes['entity'] LIKE '%gas%', 'Gas', 'Electricity') AS g, maxIf(Value, MetricName = 'hass_sensor_energy_kwh') AS kwh, avgIf(Value, MetricName = 'hass_sensor_monetary_gbp_per_kwh') AS rate, avgIf(Value, MetricName = 'hass_sensor_monetary_gbp') AS sc FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND $__timeFilter(TimeUnix) AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_electricity_import_today', 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate', 'sensor.glow_ihd_smart_meter_electricity_import_standing_charge', 'sensor.glow_ihd_smart_meter_gas_import_today', 'sensor.glow_ihd_smart_meter_gas_import_unit_rate', 'sensor.glow_ihd_smart_meter_gas_import_standing_charge') GROUP BY t, g) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Devices",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Energy by device",
+      "description": "Electricity in the time range per smart plug, and the rest of the meter's total. Cost uses the average unit rate in the range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH totals AS (SELECT e, sum(if(v >= pv, v - pv, v)) AS kwh FROM (SELECT Attributes['entity'] AS e, Value AS v, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] IN ('sensor.refrigerator_energy', 'sensor.washing_machine_energy', 'sensor.logitech_z906_today_s_consumption', 'sensor.bambu_lab_p1s_plug_today_s_consumption', 'sensor.glow_ihd_smart_meter_electricity_import') AND $__timeFilter(TimeUnix) WINDOW w AS (PARTITION BY e ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) GROUP BY e), rate AS (SELECT avg(Value) AS r FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate' AND $__timeFilter(TimeUnix)) SELECT device, kwh, kwh * (SELECT r FROM rate) AS cost, kwh / nullIf((SELECT kwh FROM totals WHERE e = 'sensor.glow_ihd_smart_meter_electricity_import'), 0) AS share FROM (SELECT multiIf(e = 'sensor.refrigerator_energy', 'Fridge', e = 'sensor.washing_machine_energy', 'Washing machine', e = 'sensor.logitech_z906_today_s_consumption', 'Logitech Z906', e = 'sensor.bambu_lab_p1s_plug_today_s_consumption', 'Bambu Lab P1S', '') AS device, kwh FROM totals WHERE e != 'sensor.glow_ihd_smart_meter_electricity_import' UNION ALL SELECT 'Everything else', greatest((SELECT kwh FROM totals WHERE e = 'sensor.glow_ihd_smart_meter_electricity_import') - (SELECT sum(kwh) FROM totals WHERE e != 'sensor.glow_ihd_smart_meter_electricity_import'), 0)) ORDER BY kwh DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "kwh"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "kwatth"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "displayName",
+                "value": "energy"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyGBP"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "energy",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Device energy per interval",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 35,
+        "w": 14,
+        "h": 8
+      },
+      "interval": "30m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(d) AS value FROM (SELECT t, g, if(v >= pv, v - pv, v) AS d FROM (SELECT t, g, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, multiIf(Attributes['entity'] = 'sensor.refrigerator_energy', 'Fridge', Attributes['entity'] = 'sensor.washing_machine_energy', 'Washing machine', Attributes['entity'] = 'sensor.logitech_z906_today_s_consumption', 'Logitech Z906', Attributes['entity'] = 'sensor.bambu_lab_p1s_plug_today_s_consumption', 'Bambu Lab P1S', '') AS g, Attributes['entity'] AS e, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] IN ('sensor.refrigerator_energy', 'sensor.washing_machine_energy', 'sensor.logitech_z906_today_s_consumption', 'sensor.bambu_lab_p1s_plug_today_s_consumption') AND $__timeFilter(TimeUnix) GROUP BY t, g, e) WINDOW w AS (PARTITION BY e ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0)) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "Heating",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Gas use and indoor temperature",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 16,
+        "h": 8
+      },
+      "interval": "30m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, value FROM ((SELECT t, 'Gas' AS g, sum(d) AS value FROM (SELECT t, g, if(v >= pv, v - pv, v) AS d FROM (SELECT t, g, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, 'Gas' AS g, Attributes['entity'] AS e, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_energy_kwh' AND Attributes['entity'] IN ('sensor.glow_ihd_smart_meter_gas_import') AND $__timeFilter(TimeUnix) GROUP BY t, g, e) WINDOW w AS (PARTITION BY e ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0)) GROUP BY t, g) UNION ALL (SELECT $__timeInterval(TimeUnix) AS t, 'Average indoor temperature' AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_temperature_celsius' AND Attributes['entity'] LIKE 'sensor.%_thermometer_temperature' AND $__timeFilter(TimeUnix) GROUP BY t)) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*temperature.*"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "celsius"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "min",
+                "value": null
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gas"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Heating now",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 44,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_climate_action' AND Attributes['entity'] = 'climate.wiser_lounge' AND Attributes['action'] = 'heating' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "On",
+                  "color": "orange"
+                },
+                "0": {
+                  "text": "Off",
+                  "color": "blue"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Heating on",
+      "description": "Share of the time range the lounge thermostat was calling for heat",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 44,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT avg(Value) FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_climate_action' AND Attributes['entity'] = 'climate.wiser_lounge' AND Attributes['action'] = 'heating' AND $__timeFilter(TimeUnix)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Average indoor temperature",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 48,
+        "w": 8,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT avg(v) FROM (SELECT argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_temperature_celsius' AND Attributes['entity'] LIKE 'sensor.%_thermometer_temperature' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes['entity'])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Room temperatures",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 24,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, replaceOne(Attributes['friendly_name'], ' Thermometer Temperature', '') AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_temperature_celsius' AND Attributes['entity'] LIKE 'sensor.%_thermometer_temperature' AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "min",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
