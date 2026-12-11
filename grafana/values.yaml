@@ -73,3 +73,7 @@ dashboards:
   k8s-persistent-volumes:
     folder: Kubernetes
     url: "https://grafana.com/api/dashboards/11349/revisions/1/download"
+  # Built on ClickHouse. file is a path in this chart, inlined as the dashboard JSON
+  k8s-resources:
+    folder: Kubernetes
+    file: dashboards/kubernetes-resources.json

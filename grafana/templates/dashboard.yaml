@@ -13,4 +13,7 @@ spec:
   {{- if $value.url }}
   url: {{ $value.url }}
   {{- end }}
+  {{- with $value.file }}
+  json: {{ $.Files.Get . | required (printf "dashboard file %s is missing or empty" .) | toJson }}
+  {{- end }}
 {{ end }}
