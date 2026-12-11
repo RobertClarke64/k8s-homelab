@@ -30,6 +30,7 @@ applications:
   external-secrets:
     extraSyncOptions:
       - ServerSideApply=true
+  fluxer: {}
   geopulse: {}
   immich: {}
   infisical:

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: fluxer
+description: A Helm Chart for deploying fluxer
+type: application
+version: 0.1.0
+dependencies:
+  - name: fluxer
+    version: 2026.1211.21323
+    repository: oci://ghcr.io/fluxerapp/charts

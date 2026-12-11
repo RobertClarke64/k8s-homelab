@@ -1,0 +1,22 @@
+fluxer:
+  domain: chat.robertclarke.co.uk
+
+  persistence:
+    storageClass: unraid-nfs-named
+
+  ingress:
+    enabled: false
+
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: http
+        namespace: kgateway-system
+        sectionName: https
+        group: gateway.networking.k8s.io
+        kind: Gateway
+
+  voice:
+    expose: loadBalancer
+    service:
+      loadBalancerIP: 192.168.1.245
