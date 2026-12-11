@@ -1,0 +1,10 @@
+local-path-provisioner:
+  storageClass:
+    name: local-path
+    reclaimPolicy: Retain
+
+  # Talos user volume (UserVolumeConfig "local-path-provisioner") on the worker's second disk.
+  nodePathMap:
+    - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
+      paths:
+        - /var/mnt/local-path-provisioner

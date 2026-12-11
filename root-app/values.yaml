@@ -47,6 +47,9 @@ applications:
     namespace: kgateway-system
     extraSyncOptions:
       - ServerSideApply=true
+  local-path-provisioner:
+    extraNamespaceLabels:
+      pod-security.kubernetes.io/enforce: privileged
   # prometheus:
   #   extraNamespaceLabels:
   #     pod-security.kubernetes.io/enforce: privileged
