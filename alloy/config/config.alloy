@@ -13,7 +13,7 @@ discovery.kubernetes "pods" {
 
 loki.source.kubernetes "pods" {
 	targets    = discovery.relabel.pod_logs.output
-	forward_to = [loki.write.loki.receiver, otelcol.receiver.loki.clickstack.receiver]
+	forward_to = [otelcol.receiver.loki.clickstack.receiver]
 }
 
 prometheus.exporter.cadvisor "pods" {
@@ -132,38 +132,25 @@ prometheus.relabel "add_cluster_label" {
 		replacement = "home-cluster"
 	}
 
-	forward_to = [prometheus.remote_write.prometheus.receiver, otelcol.receiver.prometheus.clickstack.receiver]
+	forward_to = [otelcol.receiver.prometheus.clickstack.receiver]
 }
 
 loki.source.api "loki_listen" {
 	http {
 		listen_port = 3100
 	}
-	forward_to = [loki.write.loki.receiver, otelcol.receiver.loki.clickstack.receiver]
-}
-
-loki.write "loki" {
-	endpoint {
-		url = "http://loki.loki.svc.cluster.local:3100/loki/api/v1/push"
-	}
+	forward_to = [otelcol.receiver.loki.clickstack.receiver]
 }
 
 prometheus.receive_http "listen_prometheus" {
-	forward_to = [prometheus.remote_write.prometheus.receiver, otelcol.receiver.prometheus.clickstack.receiver]
-}
-
-prometheus.remote_write "prometheus" {
-	endpoint {
-		url = "http://prometheus-server.prometheus.svc.cluster.local/api/v1/write"
-	}
+	forward_to = [otelcol.receiver.prometheus.clickstack.receiver]
 }
 
 // ---------------------------------------------------------------------------
 // ClickStack / HyperDX
 //
-// Mirrors the logs and metrics collected above into ClickHouse via the
-// ClickStack OTel collector, alongside the existing Loki and Prometheus
-// destinations. The collector's OTLP receiver requires the HyperDX ingestion
+// Sends the logs and metrics collected above to ClickHouse via the
+// ClickStack OTel collector. The collector's OTLP receiver requires the HyperDX ingestion
 // API key as a bare `authorization` header (its bearertokenauth extension is
 // configured with an empty scheme, so no "Bearer " prefix).
 // ---------------------------------------------------------------------------
