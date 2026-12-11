@@ -191,7 +191,7 @@ otelcol.processor.batch "clickstack" {
 
 otelcol.exporter.otlp "clickstack" {
 	client {
-		endpoint = "clickstack-otel-collector.clickstack.svc.cluster.local:4317"
+		endpoint = "otel-collector.clickhouse.svc.cluster.local:4317"
 
 		tls {
 			insecure = true
