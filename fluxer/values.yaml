@@ -1,5 +1,16 @@
+httpRoute:
+  parentRefs:
+    - name: http
+      namespace: kgateway-system
+      sectionName: https
+      group: gateway.networking.k8s.io
+      kind: Gateway
+
 fluxer:
   domain: chat.robertclarke.co.uk
+
+  edge:
+    mode: proxy
 
   persistence:
     storageClass: unraid-nfs-named
@@ -7,14 +18,9 @@ fluxer:
   ingress:
     enabled: false
 
+  # Replaced by templates/httproute.yaml, which routes to the WebSocket-enabled Service.
   httpRoute:
-    enabled: true
-    parentRefs:
-      - name: http
-        namespace: kgateway-system
-        sectionName: https
-        group: gateway.networking.k8s.io
-        kind: Gateway
+    enabled: false
 
   voice:
     expose: loadBalancer

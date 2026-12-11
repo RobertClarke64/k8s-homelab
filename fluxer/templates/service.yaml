@@ -1,0 +1,16 @@
+# The chart's Service has no appProtocol, so kgateway doesn't allow WebSocket upgrades to it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: fluxer-ws
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/name: fluxer
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: http
+      appProtocol: kubernetes.io/ws
