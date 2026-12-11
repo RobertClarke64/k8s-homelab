@@ -24,5 +24,6 @@ fluxer:
 
   voice:
     expose: loadBalancer
+    publicIP: 176.20.130.234
     service:
       loadBalancerIP: 192.168.1.245
