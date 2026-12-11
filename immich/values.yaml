@@ -39,6 +39,9 @@ immich:
                   name: immich-cluster-superuser
                   key: password
             IMMICH_LOG_LEVEL: debug
+            # Immich defaults this to "::", which the bundled OpenTelemetry Prometheus exporter turns into the
+            # invalid base URL http://:::8081/, so every metrics request gets a 400. An IPv4 address avoids that.
+            IMMICH_HOST: "0.0.0.0"
           probes:
             liveness:
               spec:
