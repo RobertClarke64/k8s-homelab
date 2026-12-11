@@ -127,5 +127,7 @@ spec:
             httpGet:
               path: /
               port: health-check
+          {{- with .Values.collector.resources }}
           resources:
-            {{- toYaml .Values.collector.resources | nindent 12 }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

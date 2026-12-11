@@ -13,8 +13,11 @@ spec:
     image:
       repository: {{ .Values.clickhouse.image.repository }}
       tag: {{ .Values.clickhouse.image.tag | quote }}
+    {{- with .Values.clickhouse.resources }}
     resources:
-      {{- toYaml .Values.clickhouse.resources | nindent 6 }}
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- with dig "versionProbe" "resources" nil .Values.clickhouse }}
   versionProbeTemplate:
     spec:
       template:
@@ -22,7 +25,8 @@ spec:
           containers:
             - name: version-probe
               resources:
-                {{- toYaml .Values.clickhouse.versionProbe.resources | nindent 16 }}
+                {{- toYaml . | nindent 16 }}
+  {{- end }}
   dataVolumeClaimSpec:
     storageClassName: {{ .Values.clickhouse.storageClass }}
     accessModes:
