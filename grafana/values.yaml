@@ -80,6 +80,12 @@ dashboards:
   observability-health:
     folder: Observability
     file: dashboards/observability-health.json
+  logs:
+    folder: Observability
+    file: dashboards/logs.json
+  gateway:
+    folder: Observability
+    file: dashboards/gateway.json
   home-energy:
     folder: Home
     file: dashboards/home-energy.json
@@ -89,3 +95,6 @@ dashboards:
   home-zimaboard:
     folder: Home
     file: dashboards/home-zimaboard.json
+  home-qbittorrent:
+    folder: Home
+    file: dashboards/home-qbittorrent.json

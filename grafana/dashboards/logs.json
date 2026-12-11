@@ -1,0 +1,958 @@
+{
+  "uid": "logs-clickhouse",
+  "title": "Observability / Logs",
+  "description": "Logs from cluster pods and Docker hosts, stored in ClickHouse",
+  "tags": [
+    "logs",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      },
+      {
+        "name": "source",
+        "label": "Source",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${datasource}"
+        },
+        "query": "SELECT DISTINCT coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') FROM default.otel_logs WHERE $__timeFilter(Timestamp) ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') FROM default.otel_logs WHERE $__timeFilter(Timestamp) ORDER BY 1",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "workload",
+        "label": "Workload",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${datasource}"
+        },
+        "query": "SELECT DISTINCT coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) ORDER BY 1",
+        "definition": "SELECT DISTINCT coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) ORDER BY 1",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "level",
+        "label": "Severity",
+        "type": "custom",
+        "query": "fatal,error,warn,info,debug,trace,unknown",
+        "options": [
+          {
+            "text": "fatal",
+            "value": "fatal",
+            "selected": true
+          },
+          {
+            "text": "error",
+            "value": "error",
+            "selected": true
+          },
+          {
+            "text": "warn",
+            "value": "warn",
+            "selected": true
+          },
+          {
+            "text": "info",
+            "value": "info",
+            "selected": true
+          },
+          {
+            "text": "debug",
+            "value": "debug",
+            "selected": true
+          },
+          {
+            "text": "trace",
+            "value": "trace",
+            "selected": true
+          },
+          {
+            "text": "unknown",
+            "value": "unknown",
+            "selected": true
+          }
+        ],
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "search",
+        "label": "Search",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "Case-insensitive text to find in log lines"
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Volume",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Lines per minute",
+      "description": "Average over the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() / greatest(dateDiff('minute', $__fromTime, $__toTime), 1) FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Errors",
+      "description": "Lines at error or fatal severity in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(SeverityNumber >= 17) FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Warnings",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(SeverityNumber BETWEEN 13 AND 16) FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Error share",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(SeverityNumber >= 17) / nullIf(count(), 0) FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Sources",
+      "description": "Distinct workloads that logged in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT uniqExact(coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other'), coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown')) FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Noisiest workload",
+      "description": "The workload that logged the most lines in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT concat(coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other'), '/', coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown')) AS w FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0) GROUP BY w ORDER BY count() DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Lines by severity",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(Timestamp) AS t, if(SeverityText = '', 'unknown', lower(SeverityText)) AS g, count() AS value FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fatal"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "warn"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "info"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "debug"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "trace"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "unknown"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Lines by source",
+      "description": "The 10 workloads with the most lines in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(Timestamp) AS t, concat(coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other'), '/', coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown')) AS g, count() AS value FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0) AND concat(coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other'), '/', coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown')) IN (SELECT concat(coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other'), '/', coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown')) FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0) GROUP BY 1 ORDER BY count() DESC LIMIT 10) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Errors",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Errors by workload",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') AS source, coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') AS workload, countIf(SeverityNumber >= 17) AS errors, countIf(SeverityNumber BETWEEN 13 AND 16) AS warnings, count() AS lines, max(if(SeverityNumber >= 17, Timestamp, NULL)) AS last_error, substring(argMaxIf(Body, Timestamp, SeverityNumber >= 17), 1, 200) AS last_message FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0) GROUP BY source, workload HAVING errors + warnings > 0 ORDER BY errors DESC, warnings DESC LIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "errors"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_message"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 600
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Most frequent errors",
+      "description": "Error lines grouped by message, with numbers and IDs replaced by #, so repeats of the same error count together",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT concat(coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other'), '/', coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown')) AS workload, substring(replaceRegexpAll(Body, '[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}|[0-9]+', '#'), 1, 180) AS pattern, count() AS lines, max(Timestamp) AS last_seen, substring(any(Body), 1, 300) AS example FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0) AND SeverityNumber >= 17 GROUP BY workload, pattern ORDER BY lines DESC LIMIT 30"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pattern"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 600
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Lines",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "logs",
+      "title": "Log lines",
+      "description": "Newest 1000 lines matching the filters. Use Search to find a word or phrase",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 2,
+          "queryType": "logs",
+          "rawSql": "SELECT Timestamp AS timestamp, Body AS body, if(SeverityText = '', 'unknown', lower(SeverityText)) AS level, coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') AS source, coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') AS workload, LogAttributes['pod'] AS pod FROM default.otel_logs WHERE $__timeFilter(Timestamp) AND coalesce(nullIf(LogAttributes['namespace'], ''), nullIf(LogAttributes['nodename'], ''), nullIf(LogAttributes['job'], ''), 'other') IN (${source:singlequote}) AND coalesce(nullIf(LogAttributes['container'], ''), nullIf(LogAttributes['container_name'], ''), nullIf(LogAttributes['app'], ''), 'unknown') IN (${workload:singlequote}) AND if(SeverityText = '', 'unknown', lower(SeverityText)) IN (${level:singlequote}) AND (empty('${search}') OR positionCaseInsensitive(Body, '${search}') > 0) ORDER BY Timestamp DESC LIMIT 1000"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false,
+        "showCommonLabels": false
+      }
+    }
+  ]
+}
