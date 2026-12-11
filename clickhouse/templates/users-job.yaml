@@ -1,0 +1,85 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: clickhouse-users
+  annotations:
+    # A Sync hook, not PostSync: PostSync waits for the collector to be healthy, and the
+    # collector can't become healthy until this Job has created its user
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "clickhouse.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: create-users
+          image: "{{ .Values.clickhouse.image.repository }}:{{ .Values.clickhouse.image.tag }}"
+          env:
+            - name: HOST
+              value: {{ include "clickhouse.serverHost" . | quote }}
+            - name: DEFAULT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "clickhouse.secretName" . }}
+                  key: default-user-password
+            - name: READER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "clickhouse.secretName" . }}
+                  key: reader-password
+            - name: COLLECTOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "clickhouse.secretName" . }}
+                  key: CLICKHOUSE_PASSWORD
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              log() {
+                echo "$(date -u +%H:%M:%S) [users] $*"
+              }
+              client() {
+                clickhouse-client --host "$HOST" --user default --password "$DEFAULT_PASSWORD" "$@"
+              }
+              # Wait for the server; the Job runs right after the cluster is applied
+              log "Waiting for ClickHouse at $HOST"
+              i=0
+              until err=$(client --query "SELECT 1" 2>&1 >/dev/null); do
+                i=$((i + 1))
+                if [ "$i" -ge 60 ]; then
+                  log "ClickHouse not reachable after 5 minutes: $err" >&2
+                  exit 1
+                fi
+                log "Not ready yet (attempt $i/60): $err"
+                sleep 5
+              done
+              log "Connected as default"
+              # Hashes keep passwords out of the SQL text. ALTER runs on every sync so rotated passwords apply.
+              READER_HASH=$(printf '%s' "$READER_PASSWORD" | sha256sum | cut -d' ' -f1)
+              COLLECTOR_HASH=$(printf '%s' "$COLLECTOR_PASSWORD" | sha256sum | cut -d' ' -f1)
+              log "Creating user reader and setting its password and grants"
+              client --multiquery --query "
+                CREATE USER IF NOT EXISTS reader;
+                ALTER USER reader IDENTIFIED WITH sha256_hash BY '$READER_HASH';
+                GRANT SHOW ON *.*, SELECT ON system.*, SELECT ON {{ .Values.collector.database }}.* TO reader;
+              "
+              log "Creating user collector and setting its password and grants"
+              client --multiquery --query "
+                CREATE USER IF NOT EXISTS collector;
+                ALTER USER collector IDENTIFIED WITH sha256_hash BY '$COLLECTOR_HASH';
+                GRANT SELECT, INSERT, CREATE, SHOW ON {{ .Values.collector.database }}.* TO collector;
+                -- Lets the collector update existing tables' TTLs to collector.retentionDays on start
+                GRANT ALTER TTL ON {{ .Values.collector.database }}.* TO collector;
+              "
+              log "Users now in ClickHouse:"
+              client --query "SELECT name, storage FROM system.users WHERE name IN ('reader', 'collector') ORDER BY name FORMAT PrettyCompactNoEscapes"
+              log "Done"

@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "clickhouse.collectorName" . }}
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "clickhouse.collectorName" . }}
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/component: otel-collector
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: otlp
+      port: 4317
+      targetPort: otlp
+      appProtocol: grpc
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "clickhouse.collectorName" . }}
+  annotations:
+    # After the clickhouse-users Job (wave 1), which creates the collector's login
+    argocd.argoproj.io/sync-wave: "2"
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+    app.kubernetes.io/component: otel-collector
+spec:
+  replicas: {{ .Values.collector.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: otel-collector
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "clickhouse.labels" . | nindent 8 }}
+        app.kubernetes.io/component: otel-collector
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/externalsecret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "clickhouse.collectorName" . }}
+      # The image's otel user
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        # The schema seed prepares its SQL in a temp directory, and the root filesystem is read-only
+        - name: tmp
+          emptyDir: {}
+      containers:
+        - name: otel-collector
+          image: "{{ .Values.collector.image.repository }}:{{ .Values.collector.image.tag }}"
+          # The image's entrypoint runs in standalone mode when OPAMP_SERVER_URL is unset,
+          # loading its built-in OTLP-to-ClickHouse pipelines with bearer token auth
+          env:
+            - name: CLICKHOUSE_ENDPOINT
+              value: "tcp://{{ include "clickhouse.serverHost" . }}:9000?dial_timeout=10s"
+            - name: CLICKHOUSE_SERVER_ENDPOINT
+              value: "{{ include "clickhouse.serverHost" . }}:9000"
+            - name: CLICKHOUSE_USER
+              value: collector
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "clickhouse.secretName" . }}
+                  key: CLICKHOUSE_PASSWORD
+            # Turns on bearer token auth for the OTLP receiver. A bare token and "Bearer <token>" both work
+            - name: OTLP_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "clickhouse.secretName" . }}
+                  key: OTLP_AUTH_TOKEN
+            - name: HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE
+              value: {{ .Values.collector.database | quote }}
+            - name: HYPERDX_LOG_LEVEL
+              value: info
+            {{- with .Values.collector.retentionDays }}
+            - name: HYPERDX_OTEL_EXPORTER_LOGS_TTL
+              value: "{{ mul .logs 24 }}h"
+            - name: HYPERDX_OTEL_EXPORTER_TRACES_TTL
+              value: "{{ mul .traces 24 }}h"
+            - name: HYPERDX_OTEL_EXPORTER_METRICS_TTL
+              value: "{{ mul .metrics 24 }}h"
+            - name: HYPERDX_OTEL_EXPORTER_SESSIONS_TTL
+              value: "{{ mul .sessions 24 }}h"
+            # Without this, the TTLs above only apply to tables the collector creates. Needs the
+            # ALTER TTL grant the users Job gives the collector user. Inside the with block so that
+            # unsetting retentionDays can't reconcile existing tables to the collector's defaults
+            - name: HYPERDX_OTEL_EXPORTER_RECONCILE_TABLE_TTL
+              value: "true"
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          ports:
+            - name: otlp
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+            - name: health-check
+              containerPort: 13133
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health-check
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health-check
+          resources:
+            {{- toYaml .Values.collector.resources | nindent 12 }}

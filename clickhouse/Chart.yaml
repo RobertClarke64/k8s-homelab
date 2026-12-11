@@ -1,0 +1,9 @@
+apiVersion: v2
+name: clickhouse
+description: A Helm Chart for deploying ClickHouse with an OpenTelemetry collector that writes to it
+type: application
+version: 0.1.0
+dependencies:
+  - name: clickhouse-operator-helm
+    version: 0.0.9
+    repository: oci://ghcr.io/clickhouse

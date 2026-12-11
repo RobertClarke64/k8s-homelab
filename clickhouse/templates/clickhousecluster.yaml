@@ -1,0 +1,53 @@
+apiVersion: clickhouse.com/v1alpha1
+kind: ClickHouseCluster
+metadata:
+  name: clickhouse
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.clickhouse.replicas }}
+  shards: {{ .Values.clickhouse.shards }}
+  keeperClusterRef:
+    name: keeper
+  containerTemplate:
+    image:
+      repository: {{ .Values.clickhouse.image.repository }}
+      tag: {{ .Values.clickhouse.image.tag | quote }}
+    resources:
+      {{- toYaml .Values.clickhouse.resources | nindent 6 }}
+  versionProbeTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: version-probe
+              resources:
+                {{- toYaml .Values.clickhouse.versionProbe.resources | nindent 16 }}
+  dataVolumeClaimSpec:
+    storageClassName: {{ .Values.clickhouse.storageClass }}
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: {{ .Values.clickhouse.storage }}
+  settings:
+    defaultUserPassword:
+      passwordType: password
+      secret:
+        name: {{ include "clickhouse.secretName" . }}
+        key: default-user-password
+    {{- $config := dict }}
+    {{- with .Values.clickhouse.systemLogs }}
+    {{- /* int turns a typo or null into 0, and a TTL of 0 or less deletes every log row */}}
+    {{- $retentionDays := int .retentionDays }}
+    {{- if le $retentionDays 0 }}
+    {{- fail "clickhouse.systemLogs.retentionDays must be a positive integer" }}
+    {{- end }}
+    {{- range .tables }}
+    {{- $_ := set $config . (dict "ttl" (printf "event_date + INTERVAL %d DAY DELETE" $retentionDays)) }}
+    {{- end }}
+    {{- end }}
+    {{- with $config }}
+    extraConfig:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}

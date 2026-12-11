@@ -8,9 +8,10 @@ applications:
   barassistant: {}
   bonds: {}
   cert-manager: {}
-  # clickstack:
-  #   extraSyncOptions:
-  #     - ServerSideApply=true
+  clickhouse:
+    # The clickhouse.com CRDs are too large for client-side apply
+    extraSyncOptions:
+      - ServerSideApply=true
   cnpg:
     # renovate: datasource=helm
     repoURL: https://cloudnative-pg.github.io/charts

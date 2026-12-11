@@ -1,0 +1,19 @@
+apiVersion: clickhouse.com/v1alpha1
+kind: KeeperCluster
+metadata:
+  name: keeper
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.keeper.replicas }}
+  containerTemplate:
+    image:
+      repository: {{ .Values.keeper.image.repository }}
+      tag: {{ .Values.keeper.image.tag | quote }}
+  dataVolumeClaimSpec:
+    storageClassName: {{ .Values.keeper.storageClass }}
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: {{ .Values.keeper.storage }}

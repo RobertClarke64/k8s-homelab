@@ -1,0 +1,58 @@
+clickhouse-operator-helm:
+  # Install the clickhouse.com CRDs with this chart, keeping them on uninstall
+  crd:
+    enabled: true
+    keep: true
+  # The admission webhooks need cert-manager for their TLS certificate. With them on
+  # and no certificate, creating or updating ClickHouse resources would fail.
+  webhook:
+    enabled: false
+  certManager:
+    enabled: false
+
+clickhouse:
+  image:
+    repository: docker.io/clickhouse/clickhouse-server
+    tag: 26.11.17.11-alpine
+  replicas: 1
+  shards: 1
+  storageClass: local-path
+  storage: 250Gi
+  # Days ClickHouse's own log tables keep data. Without a TTL they grow until the disk fills.
+  # These are the logs the operator enables; listing another would switch it on.
+  #
+  # Changing retentionDays renames each log table (query_log becomes query_log_0, and so on) when
+  # the pod restarts, and starts a new, empty one. The renamed tables never expire, so drop them
+  # with DROP TABLE system.<table>_N SYNC.
+  systemLogs:
+    retentionDays: 30
+    tables:
+      - query_log
+      - part_log
+      - metric_log
+      - asynchronous_metric_log
+      - text_log
+
+keeper:
+  image:
+    repository: docker.io/clickhouse/clickhouse-keeper
+    tag: 26.11.17.11
+  # One replica: with a single worker node, more would share its disk and add no redundancy
+  replicas: 1
+  storageClass: local-path
+  storage: 5Gi
+
+collector:
+  image:
+    repository: docker.io/clickhouse/clickstack-otel-collector
+    tag: 2.47.0
+  replicas: 1
+  # ClickHouse database the collector creates the OTel tables in
+  database: default
+  # Days each signal's tables keep data. The collector sets this when it creates a table, and on
+  # every start updates existing tables to match
+  retentionDays:
+    logs: 30
+    traces: 30
+    metrics: 90
+    sessions: 30
