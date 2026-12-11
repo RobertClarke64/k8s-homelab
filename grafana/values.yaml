@@ -77,3 +77,6 @@ dashboards:
   k8s-resources:
     folder: Kubernetes
     file: dashboards/kubernetes-resources.json
+  observability-health:
+    folder: Observability
+    file: dashboards/observability-health.json
