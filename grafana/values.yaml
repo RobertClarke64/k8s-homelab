@@ -86,3 +86,6 @@ dashboards:
   home-climate:
     folder: Home
     file: dashboards/home-climate.json
+  home-zimaboard:
+    folder: Home
+    file: dashboards/home-zimaboard.json
