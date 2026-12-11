@@ -83,3 +83,6 @@ dashboards:
   home-energy:
     folder: Home
     file: dashboards/home-energy.json
+  home-climate:
+    folder: Home
+    file: dashboards/home-climate.json
