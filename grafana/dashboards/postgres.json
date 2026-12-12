@@ -1,0 +1,1057 @@
+{
+  "uid": "postgres-clickhouse",
+  "title": "Infrastructure / Postgres",
+  "description": "CloudNativePG clusters: health, activity and storage, stored in ClickHouse",
+  "tags": [
+    "postgres",
+    "cloudnativepg",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      },
+      {
+        "name": "cluster",
+        "label": "Cluster",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${datasource}"
+        },
+        "query": "SELECT DISTINCT Attributes['namespace'] FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND $__timeFilter(TimeUnix) ORDER BY 1",
+        "definition": "SELECT DISTINCT Attributes['namespace'] FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND $__timeFilter(TimeUnix) ORDER BY 1",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Clusters",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Clusters up",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT concat(toString(countIf(v = 1)), ' / ', toString(count())) FROM (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND Attributes['namespace'] IN (${cluster:singlequote}) AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Data stored",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(v) FROM (SELECT Attributes['namespace'] AS c, sum(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_database_size_bytes' AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Connections",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(v) FROM (SELECT Attributes['namespace'] AS c, sum(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_backends_total' AND Attributes['namespace'] IN (${cluster:singlequote}) AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Longest transaction",
+      "description": "Long-open transactions hold back vacuum and bloat tables",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT max(v) FROM (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_backends_max_tx_duration_seconds' AND Attributes['namespace'] IN (${cluster:singlequote}) AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 3600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Highest XID age",
+      "description": "Transactions since the oldest unfrozen row. Postgres forces a shutdown near 2 billion to prevent wraparound",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT max(v) FROM (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_database_xid_age' AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 500000000
+              },
+              {
+                "color": "red",
+                "value": 1500000000
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Deadlocks",
+      "description": "In the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(d) FROM (SELECT mm, aa, if(v >= pv, v - pv, v) AS d FROM (SELECT MetricName AS mm, Attributes AS aa, Value AS v, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_stat_database_deadlocks' AND $__timeFilter(TimeUnix) AND Attributes['namespace'] IN (${cluster:singlequote}) WINDOW w AS (PARTITION BY cityHash64(MetricName, Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Clusters",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT u.c AS cluster, u.v AS up, ver.version AS version, sz.v AS size, conn.v AS connections, tx.v AS longest_tx, xid.v AS xid_age, wal.v AS wal_files, arch.v AS since_archive FROM (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND Attributes['namespace'] IN (${cluster:singlequote}) AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c) AS u LEFT JOIN (SELECT Attributes['namespace'] AS c, argMax(Attributes['full'], TimeUnix) AS version FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_postgres_version' AND Attributes['namespace'] IN (${cluster:singlequote}) AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY c) AS ver ON ver.c = u.c LEFT JOIN (SELECT Attributes['namespace'] AS c, sum(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_database_size_bytes' AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c) AS sz ON sz.c = u.c LEFT JOIN (SELECT Attributes['namespace'] AS c, sum(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_backends_total' AND Attributes['namespace'] IN (${cluster:singlequote}) AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c) AS conn ON conn.c = u.c LEFT JOIN (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_backends_max_tx_duration_seconds' AND Attributes['namespace'] IN (${cluster:singlequote}) AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c) AS tx ON tx.c = u.c LEFT JOIN (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_database_xid_age' AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c) AS xid ON xid.c = u.c LEFT JOIN (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_pg_wal' AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['value'] = 'count' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c) AS wal ON wal.c = u.c LEFT JOIN (SELECT Attributes['namespace'] AS c, max(v) AS v FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival' AND Attributes['namespace'] IN (${cluster:singlequote}) AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY c) AS arch ON arch.c = u.c ORDER BY cluster"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "up"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "up",
+                        "color": "green"
+                      },
+                      "0": {
+                        "text": "down",
+                        "color": "red"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "size"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "longest_tx"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "displayName",
+                "value": "longest transaction"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xid_age"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "displayName",
+                "value": "XID age"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wal_files"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "WAL files"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "since_archive"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "displayName",
+                "value": "since last WAL archive"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Activity",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Transactions per second",
+      "description": "Committed transactions",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(r) AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) / dateDiff('second', pt, t) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['namespace'] AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_stat_database_xact_commit' AND $__timeFilter(TimeUnix) AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Rows changed per second",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, replaceRegexpOne(m, '^cnpg_pg_stat_database_tup_', '') AS g, sum(r) AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) / dateDiff('second', pt, t) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, '' AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName IN ('cnpg_pg_stat_database_tup_inserted', 'cnpg_pg_stat_database_tup_updated', 'cnpg_pg_stat_database_tup_deleted') AND $__timeFilter(TimeUnix) AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Cache hit ratio",
+      "description": "Share of block reads served from shared buffers rather than disk. Below about 99% the database may need more memory",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sumIf(r, m = 'cnpg_pg_stat_database_blks_hit') / nullIf(sum(r), 0) AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['namespace'] AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName IN ('cnpg_pg_stat_database_blks_hit', 'cnpg_pg_stat_database_blks_read') AND $__timeFilter(TimeUnix) AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g HAVING sum(r) > 0 ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}",
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Connections by state",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(v) AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, concat(Attributes['namespace'], ' ', Attributes['state']) AS g, cityHash64(Attributes) AS s, avg(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_backends_total' AND Attributes['namespace'] IN (${cluster:singlequote}) AND $__timeFilter(TimeUnix) GROUP BY t, g, s) GROUP BY t, g HAVING value > 0 ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Storage",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Database size",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, concat(Attributes['namespace'], '/', Attributes['datname']) AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_database_size_bytes' AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') AND Attributes['datname'] != 'postgres' AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "WAL written",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 31,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(r) AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) / dateDiff('second', pt, t) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['namespace'] AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_wal_bytes' AND $__timeFilter(TimeUnix) AND Attributes['namespace'] IN (${cluster:singlequote}) GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Temporary files written",
+      "description": "Queries spilling to disk because work_mem was too small",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 31,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(r) AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) / dateDiff('second', pt, t) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['namespace'] AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_pg_stat_database_temp_bytes' AND $__timeFilter(TimeUnix) AND Attributes['namespace'] IN (${cluster:singlequote}) AND Attributes['datname'] NOT IN ('template0', 'template1') GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

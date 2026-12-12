@@ -98,3 +98,24 @@ dashboards:
   home-qbittorrent:
     folder: Home
     file: dashboards/home-qbittorrent.json
+  home-bambu:
+    folder: Home
+    file: dashboards/home-bambu.json
+  home-activity:
+    folder: Home
+    file: dashboards/home-activity.json
+  home-assistant-health:
+    folder: Home
+    file: dashboards/home-assistant-health.json
+  apps-immich:
+    folder: Self-Hosted Apps
+    file: dashboards/apps-immich.json
+  apps-geopulse:
+    folder: Self-Hosted Apps
+    file: dashboards/apps-geopulse.json
+  certificates:
+    folder: Infrastructure
+    file: dashboards/certificates.json
+  postgres:
+    folder: Infrastructure
+    file: dashboards/postgres.json
