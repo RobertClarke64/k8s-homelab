@@ -57,6 +57,11 @@ geopulse:
 
 cluster:
   cluster:
+    # Creates a PodMonitor for the database. Nothing evaluates PrometheusRules here, so skip those
+    monitoring:
+      enabled: true
+      prometheusRule:
+        enabled: false
     instances: 1
     storage:
       storageClass: unraid-nfs-named

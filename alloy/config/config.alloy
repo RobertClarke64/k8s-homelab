@@ -126,6 +126,11 @@ prometheus.operator.servicemonitors "k8s_servicemonitors" {
     forward_to = [prometheus.relabel.add_cluster_label.receiver]
 }
 
+// CloudNativePG creates PodMonitors rather than ServiceMonitors for its databases
+prometheus.operator.podmonitors "k8s_podmonitors" {
+    forward_to = [prometheus.relabel.add_cluster_label.receiver]
+}
+
 prometheus.relabel "add_cluster_label" {
 	rule {
 		target_label = "cluster"

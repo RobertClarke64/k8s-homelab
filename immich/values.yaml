@@ -142,6 +142,11 @@ immich:
 
 cluster:
   cluster:
+    # Creates a PodMonitor for the database. Nothing evaluates PrometheusRules here, so skip those
+    monitoring:
+      enabled: true
+      prometheusRule:
+        enabled: false
     imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16.9-0.4.3
     instances: 1
     resources:

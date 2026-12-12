@@ -5,6 +5,10 @@ cert-manager:
   config:
     enableGatewayAPI: true
 
+  prometheus:
+    servicemonitor:
+      enabled: true
+
 issuer:
   name: letsencrypt
   server: https://acme-v02.api.letsencrypt.org/directory
