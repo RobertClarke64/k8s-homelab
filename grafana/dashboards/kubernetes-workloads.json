@@ -1,0 +1,1330 @@
+{
+  "uid": "k8s-workloads-clickhouse",
+  "title": "Kubernetes / Workloads",
+  "description": "Pod health, restarts, rollouts, events and requests against capacity, stored in ClickHouse",
+  "tags": [
+    "kubernetes",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      },
+      {
+        "name": "namespace",
+        "label": "Namespace",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${datasource}"
+        },
+        "query": "SELECT DISTINCT Attributes['namespace'] FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_info' AND $__timeFilter(TimeUnix) ORDER BY 1",
+        "definition": "SELECT DISTINCT Attributes['namespace'] FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_info' AND $__timeFilter(TimeUnix) ORDER BY 1",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "event_type",
+        "label": "Event type",
+        "type": "custom",
+        "query": "Warning,Normal",
+        "options": [
+          {
+            "text": "Warning",
+            "value": "Warning",
+            "selected": true
+          },
+          {
+            "text": "Normal",
+            "value": "Normal",
+            "selected": true
+          }
+        ],
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Pods",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Running pods",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(v = 1) FROM (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] = 'Running' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, phase)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Pods not running",
+      "description": "Pending, Failed or Unknown",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(v = 1) FROM (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Pending', 'Failed', 'Unknown') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, phase)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Not ready",
+      "description": "Running pods failing their readiness probe",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(r.v = 1) FROM (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['condition'] AS condition, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_status_ready' AND Attributes['condition'] = 'false' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, condition) AS r INNER JOIN (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] = 'Running' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, phase) AS p ON p.namespace = r.namespace AND p.pod = r.pod WHERE p.v = 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Restarts",
+      "description": "Container restarts in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(d) FROM (SELECT mm, aa, if(v >= pv, v - pv, v) AS d FROM (SELECT MetricName AS mm, Attributes AS aa, Value AS v, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE MetricName = 'kube_pod_container_status_restarts_total' AND $__timeFilter(TimeUnix) AND ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) WINDOW w AS (PARTITION BY cityHash64(MetricName, Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Workloads short",
+      "description": "Deployments with fewer available replicas than wanted",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(want > have) FROM (SELECT Attributes['namespace'] AS ns, Attributes['deployment'] AS d, argMaxIf(Value, TimeUnix, MetricName = 'kube_deployment_spec_replicas') AS want, argMaxIf(Value, TimeUnix, MetricName = 'kube_deployment_status_replicas_available') AS have FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName IN ('kube_deployment_spec_replicas', 'kube_deployment_status_replicas_available') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, d)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Claims not bound",
+      "description": "PersistentVolumeClaims that are Pending or Lost",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(v = 1) FROM (SELECT Attributes['namespace'] AS ns, Attributes['persistentvolumeclaim'] AS pvc, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_persistentvolumeclaim_status_phase' AND Attributes['phase'] != 'Bound' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pvc, phase)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Warning events",
+      "description": "In the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND LogAttributes['type'] = 'Warning'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Unhealthy pods",
+      "description": "Pods that aren't running, aren't ready, or have a container waiting (for example CrashLoopBackOff)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT p.namespace AS namespace, p.pod AS pod, p.phase AS phase, if(r.v = 1, 'not ready', '') AS readiness, w.reason AS waiting FROM (SELECT namespace, pod, argMax(phase, v) AS phase FROM (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_status_phase' AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, phase) WHERE v = 1 GROUP BY namespace, pod) AS p LEFT JOIN (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['condition'] AS condition, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_status_ready' AND Attributes['condition'] = 'false' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, condition) AS r ON r.namespace = p.namespace AND r.pod = p.pod LEFT JOIN (SELECT namespace, pod, any(reason) AS reason FROM (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['reason'] AS reason, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_container_status_waiting_reason' AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, reason) WHERE v = 1 GROUP BY namespace, pod) AS w ON w.namespace = p.namespace AND w.pod = p.pod WHERE p.phase NOT IN ('Running', 'Succeeded') OR (r.v = 1 AND p.phase = 'Running') OR w.reason != '' ORDER BY namespace, pod"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          },
+          "noValue": "All pods healthy"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Restarts",
+      "description": "Container restarts in the time range, with why the container last stopped. OOMKilled means it hit its memory limit",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT s.ns AS namespace, s.pod AS pod, s.container AS container, s.restarts AS restarts, t.reason AS last_reason FROM (SELECT aa['namespace'] AS ns, aa['pod'] AS pod, aa['container'] AS container, sum(d) AS restarts FROM (SELECT mm, aa, if(v >= pv, v - pv, v) AS d FROM (SELECT MetricName AS mm, Attributes AS aa, Value AS v, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE MetricName = 'kube_pod_container_status_restarts_total' AND $__timeFilter(TimeUnix) AND ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) WINDOW w AS (PARTITION BY cityHash64(MetricName, Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0)) GROUP BY ns, pod, container HAVING restarts > 0) AS s LEFT JOIN (SELECT namespace, pod, container, any(reason) AS reason FROM (SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['reason'] AS reason, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName = 'kube_pod_container_status_last_terminated_reason' AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, pod, container, reason) WHERE v = 1 GROUP BY namespace, pod, container) AS t ON t.namespace = s.ns AND t.pod = s.pod AND t.container = s.container ORDER BY restarts DESC LIMIT 30"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_reason"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "last stopped because"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "OOMKilled": {
+                        "color": "red"
+                      },
+                      "Error": {
+                        "color": "orange"
+                      },
+                      "Completed": {
+                        "color": "text"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Restarts by pod",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(r) AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, concat(Attributes['namespace'], '/', Attributes['pod']) AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName = 'kube_pod_container_status_restarts_total' AND $__timeFilter(TimeUnix) AND ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g HAVING value > 0 ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Rollouts",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Workloads",
+      "description": "Desired and ready replicas. Rows where fewer are ready than wanted come first",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT 'deployment' AS kind, Attributes['namespace'] AS namespace, Attributes['deployment'] AS name, argMaxIf(Value, TimeUnix, MetricName = 'kube_deployment_spec_replicas') AS wanted, argMaxIf(Value, TimeUnix, MetricName = 'kube_deployment_status_replicas_available') AS ready FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName IN ('kube_deployment_spec_replicas', 'kube_deployment_status_replicas_available') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, name UNION ALL SELECT 'statefulset' AS kind, Attributes['namespace'] AS namespace, Attributes['statefulset'] AS name, argMaxIf(Value, TimeUnix, MetricName = 'kube_statefulset_replicas') AS wanted, argMaxIf(Value, TimeUnix, MetricName = 'kube_statefulset_status_replicas_ready') AS ready FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName IN ('kube_statefulset_replicas', 'kube_statefulset_status_replicas_ready') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, name UNION ALL SELECT 'daemonset' AS kind, Attributes['namespace'] AS namespace, Attributes['daemonset'] AS name, argMaxIf(Value, TimeUnix, MetricName = 'kube_daemonset_status_desired_number_scheduled') AS wanted, argMaxIf(Value, TimeUnix, MetricName = 'kube_daemonset_status_number_ready') AS ready FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName IN ('kube_daemonset_status_desired_number_scheduled', 'kube_daemonset_status_number_ready') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY namespace, name ORDER BY ready < wanted DESC, namespace, name"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ready"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Events",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Warning events by reason",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(Timestamp) AS t, LogAttributes['reason'] AS g, count() AS value FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND LogAttributes['type'] = 'Warning' GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Recent events",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 33,
+        "w": 16,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT Timestamp AS time, LogAttributes['type'] AS type, LogAttributes['namespace'] AS namespace, concat(LogAttributes['kind'], '/', LogAttributes['name']) AS object, LogAttributes['reason'] AS reason, LogAttributes['msg'] AS message FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND LogAttributes['type'] IN (${event_type:singlequote}) ORDER BY Timestamp DESC LIMIT 200"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "type"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Warning": {
+                        "color": "orange"
+                      },
+                      "Normal": {
+                        "color": "text"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "message"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 600
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "Requests against capacity",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Memory requested",
+      "description": "Across all nodes' allocatable capacity, for every namespace. Limits above 100% mean the node is overcommitted if pods use them",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT r.total / a.total FROM (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS r INNER JOIN (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_node_status_allocatable' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS a USING (resource) WHERE resource = 'memory'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Memory limits",
+      "description": "Across all nodes' allocatable capacity, for every namespace. Limits above 100% mean the node is overcommitted if pods use them",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 44,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT r.total / a.total FROM (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_limits' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS r INNER JOIN (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_node_status_allocatable' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS a USING (resource) WHERE resource = 'memory'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "CPU requested",
+      "description": "Across all nodes' allocatable capacity, for every namespace. Limits above 100% mean the node is overcommitted if pods use them",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 44,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT r.total / a.total FROM (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS r INNER JOIN (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_node_status_allocatable' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS a USING (resource) WHERE resource = 'cpu'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "CPU limits",
+      "description": "Across all nodes' allocatable capacity, for every namespace. Limits above 100% mean the node is overcommitted if pods use them",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 44,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT r.total / a.total FROM (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_limits' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS r INNER JOIN (SELECT Attributes['resource'] AS resource, sum(v) AS total FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_node_status_allocatable' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY resource) AS a USING (resource) WHERE resource = 'cpu'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "By namespace",
+      "description": "Requests and limits from pod specs, against actual usage from cAdvisor. Usage well above requests means the scheduler is guessing low",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT ns AS namespace, sumIf(v, m = 'kube_pod_container_resource_requests' AND res = 'memory') AS memory_requested, sumIf(v, m = 'kube_pod_container_resource_limits' AND res = 'memory') AS memory_limit, any(mem) AS memory_used, sumIf(v, m = 'kube_pod_container_resource_requests' AND res = 'cpu') AS cpu_requested, any(cpu) AS cpu_used FROM (SELECT Attributes['namespace'] AS ns, MetricName AS m, Attributes['resource'] AS res, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND Attributes['namespace'] IN (${namespace:singlequote}) AND MetricName IN ('kube_pod_container_resource_requests', 'kube_pod_container_resource_limits') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, m, res, Attributes['pod'], Attributes['container']) AS k LEFT JOIN (SELECT Attributes['namespace'] AS ns, sum(v) AS mem FROM (SELECT Attributes, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND MetricName = 'container_memory_working_set_bytes' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes) GROUP BY ns) AS u USING (ns) LEFT JOIN (SELECT ns, sum(rate) AS cpu FROM (SELECT Attributes['namespace'] AS ns, (max(Value) - min(Value)) / nullIf(dateDiff('second', min(TimeUnix), max(TimeUnix)), 0) AS rate FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND MetricName = 'container_cpu_usage_seconds_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, cityHash64(Attributes)) GROUP BY ns) AS c USING (ns) GROUP BY namespace ORDER BY memory_used DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "memory_requested"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "memory_limit"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "memory_used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu_requested"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu_used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    }
+  ]
+}

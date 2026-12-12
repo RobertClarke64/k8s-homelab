@@ -77,6 +77,15 @@ dashboards:
   k8s-resources:
     folder: Kubernetes
     file: dashboards/kubernetes-resources.json
+  k8s-workloads:
+    folder: Kubernetes
+    file: dashboards/kubernetes-workloads.json
+  k8s-nodes:
+    folder: Kubernetes
+    file: dashboards/kubernetes-nodes.json
+  k8s-api-server:
+    folder: Kubernetes
+    file: dashboards/kubernetes-api-server.json
   observability-health:
     folder: Observability
     file: dashboards/observability-health.json
