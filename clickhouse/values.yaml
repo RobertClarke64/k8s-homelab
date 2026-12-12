@@ -53,7 +53,7 @@ keeper:
 collector:
   image:
     repository: docker.io/clickhouse/clickstack-otel-collector
-    tag: 2.47.0
+    tag: 2.48.0
   replicas: 1
   # ClickHouse database the collector creates the OTel tables in
   database: default
