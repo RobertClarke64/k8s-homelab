@@ -1,7 +1,7 @@
 dependencies:
 - name: infisical-standalone
   repository: https://dl.cloudsmith.io/public/infisical/helm-charts/helm/charts
-  version: 1.12.4
+  version: 1.12.16
 - name: secrets-operator
   repository: https://dl.cloudsmith.io/public/infisical/helm-charts/helm/charts
   version: 0.11.22
@@ -11,5 +11,5 @@ dependencies:
 - name: cluster
   repository: https://cloudnative-pg.github.io/charts
   version: 0.9.0
-digest: sha256:0d52501f43c6f22cfe6b54bb89a1f30b67eff41d9a533f6ec737d5aeebe7c5a5
-generated: "2026-12-09T16:15:24.019992307Z"
+digest: sha256:b2cf260b86333c64a7020774866d42439749578c162c8142f3d4d2f46f5e3e57
+generated: "2026-12-12T07:32:45.867434606Z"
