@@ -174,7 +174,7 @@ prometheus.scrape "kubelet" {
 prometheus.relabel "kubelet" {
 	rule {
 		source_labels = ["__name__"]
-		regex         = "kubelet_volume_stats_.*|kubelet_running_(pods|containers)"
+		regex         = "kubelet_volume_stats_.*|kubelet_running_(pods|containers)|up"
 		action        = "keep"
 	}
 
@@ -217,7 +217,7 @@ prometheus.scrape "apiserver" {
 prometheus.relabel "apiserver" {
 	rule {
 		source_labels = ["__name__"]
-		regex         = "apiserver_request_total|apiserver_request_duration_seconds_(sum|count)|apiserver_current_inflight_requests|apiserver_longrunning_requests|apiserver_storage_objects|apiserver_request_terminations_total|etcd_request_duration_seconds_(sum|count)"
+		regex         = "apiserver_request_total|apiserver_request_duration_seconds_(sum|count)|apiserver_current_inflight_requests|apiserver_longrunning_requests|apiserver_storage_objects|apiserver_request_terminations_total|etcd_request_duration_seconds_(sum|count)|up"
 		action        = "keep"
 	}
 
