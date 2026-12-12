@@ -35,8 +35,6 @@ tandoor-recipes:
       operator:
         # Old data is on a bullseye image; move to 16 trixie before upgrading to 18.
         pgVersion: 16
-        monitoring:
-          enablePodMonitor: true
         cluster:
           instances: 1
           storage:
