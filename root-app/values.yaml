@@ -52,6 +52,27 @@ applications:
     namespace: kgateway-system
     extraSyncOptions:
       - ServerSideApply=true
+  kube-state-metrics:
+    # renovate: datasource=helm
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-state-metrics
+    targetRevision: 9.2.0
+    valuesObject:
+      prometheus:
+        monitor:
+          enabled: true
+  node-exporter:
+    # renovate: datasource=helm
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus-node-exporter
+    targetRevision: 6.0.0
+    valuesObject:
+      prometheus:
+        monitor:
+          enabled: true
+    # node-exporter uses the host's network, PID namespace and root filesystem
+    extraNamespaceLabels:
+      pod-security.kubernetes.io/enforce: privileged
   local-path-provisioner:
     extraNamespaceLabels:
       pod-security.kubernetes.io/enforce: privileged

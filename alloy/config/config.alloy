@@ -131,6 +131,99 @@ prometheus.operator.podmonitors "k8s_podmonitors" {
     forward_to = [prometheus.relabel.add_cluster_label.receiver]
 }
 
+// Kubernetes events (pod kills, failed scheduling, probe failures), as JSON log lines
+loki.source.kubernetes_events "events" {
+	log_format = "json"
+	forward_to = [otelcol.receiver.loki.clickstack.receiver]
+}
+
+// Kubelet volume stats, for how full each PersistentVolumeClaim is. cAdvisor doesn't report these
+discovery.kubernetes "nodes" {
+	role = "node"
+}
+
+discovery.relabel "kubelet" {
+	targets = discovery.kubernetes.nodes.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_node_address_InternalIP"]
+		replacement   = "$1:10250"
+		target_label  = "__address__"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_node_name"]
+		target_label  = "node"
+	}
+}
+
+prometheus.scrape "kubelet" {
+	targets           = discovery.relabel.kubelet.output
+	job_name          = "kubelet"
+	scheme            = "https"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+	// Talos kubelets serve a self-signed certificate
+	tls_config {
+		insecure_skip_verify = true
+	}
+
+	forward_to = [prometheus.relabel.kubelet.receiver]
+}
+
+prometheus.relabel "kubelet" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "kubelet_volume_stats_.*|kubelet_running_(pods|containers)"
+		action        = "keep"
+	}
+
+	forward_to = [prometheus.relabel.add_cluster_label.receiver]
+}
+
+// API server request rates, latency and object counts. Histogram buckets are dropped: there are thousands
+discovery.kubernetes "apiserver" {
+	role = "endpoints"
+
+	namespaces {
+		names = ["default"]
+	}
+}
+
+discovery.relabel "apiserver" {
+	targets = discovery.kubernetes.apiserver.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_service_name", "__meta_kubernetes_endpoint_port_name"]
+		regex         = "kubernetes;https"
+		action        = "keep"
+	}
+}
+
+prometheus.scrape "apiserver" {
+	targets           = discovery.relabel.apiserver.output
+	job_name          = "apiserver"
+	scheme            = "https"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+	tls_config {
+		ca_file     = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+		server_name = "kubernetes"
+	}
+
+	forward_to = [prometheus.relabel.apiserver.receiver]
+}
+
+prometheus.relabel "apiserver" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "apiserver_request_total|apiserver_request_duration_seconds_(sum|count)|apiserver_current_inflight_requests|apiserver_longrunning_requests|apiserver_storage_objects|apiserver_request_terminations_total|etcd_request_duration_seconds_(sum|count)"
+		action        = "keep"
+	}
+
+	forward_to = [prometheus.relabel.add_cluster_label.receiver]
+}
+
 prometheus.relabel "add_cluster_label" {
 	rule {
 		target_label = "cluster"
