@@ -1,0 +1,1294 @@
+{
+  "uid": "plex-tautulli",
+  "title": "Media / Plex",
+  "description": "Plex activity, plays, top titles, users and libraries from Tautulli",
+  "tags": [
+    "media",
+    "plex",
+    "tautulli"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "days",
+        "label": "Days",
+        "type": "custom",
+        "query": "7,30,90,365",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "30",
+          "value": "30"
+        },
+        "options": [
+          {
+            "text": "7",
+            "value": "7",
+            "selected": false
+          },
+          {
+            "text": "30",
+            "value": "30",
+            "selected": true
+          },
+          {
+            "text": "90",
+            "value": "90",
+            "selected": false
+          },
+          {
+            "text": "365",
+            "value": "365",
+            "selected": false
+          }
+        ],
+        "description": "Tautulli works in whole days, so this replaces the time picker"
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Now",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Streams",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_activity",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$append([], {\"value\": $number(response.data.stream_count)})"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Transcoding",
+      "description": "Streams the server is converting, which costs CPU or GPU time",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_activity",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$append([], {\"value\": response.data.stream_count_transcode})"
+        }
+      ],
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Bandwidth",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_activity",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$append([], {\"value\": response.data.total_bandwidth})"
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Kbits",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Remote bandwidth",
+      "description": "Streams leaving the home network",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_activity",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$append([], {\"value\": response.data.wan_bandwidth})"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Kbits",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Plays",
+      "description": "In the selected number of days",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_plays_by_date&time_range=${days}&y_axis=plays",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$append([], {\"value\": $sum(response.data.series[name = \"Total\"].data)})"
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Watch time",
+      "description": "In the selected number of days",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_plays_by_date&time_range=${days}&y_axis=duration",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$append([], {\"value\": $sum(response.data.series[name = \"Total\"].data)})"
+        }
+      ],
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "transformations": []
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Now playing",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_activity",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "response.data.sessions",
+          "columns": [
+            {
+              "selector": "friendly_name",
+              "text": "user",
+              "type": "string"
+            },
+            {
+              "selector": "full_title",
+              "text": "title",
+              "type": "string"
+            },
+            {
+              "selector": "player",
+              "text": "player",
+              "type": "string"
+            },
+            {
+              "selector": "transcode_decision",
+              "text": "decision",
+              "type": "string"
+            },
+            {
+              "selector": "quality_profile",
+              "text": "quality",
+              "type": "string"
+            },
+            {
+              "selector": "progress_percent",
+              "text": "progress",
+              "type": "number"
+            },
+            {
+              "selector": "bandwidth",
+              "text": "bandwidth",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing playing"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "progress"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "max",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bandwidth"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "Kbits"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "History",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Plays per day",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_plays_by_date&time_range=${days}&y_axis=plays",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data.categories, function($c, $i) { $merge([{\"category\": $c}, $map(response.data.series[name != \"Total\"], function($s) { {$s.name: $s.data[$i]} })]) })"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "category",
+                "destinationType": "time",
+                "dateFormat": "YYYY-MM-DD"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Watch time per day",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_plays_by_date&time_range=${days}&y_axis=duration",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data.categories, function($c, $i) { $merge([{\"category\": $c}, $map(response.data.series[name != \"Total\"], function($s) { {$s.name: $s.data[$i]} })]) })"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "category",
+                "destinationType": "time",
+                "dateFormat": "YYYY-MM-DD"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "barchart",
+      "title": "Plays by hour of day",
+      "description": "In Tautulli's time zone",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_plays_by_hourofday&time_range=${days}&y_axis=plays",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data.categories, function($c, $i) { $merge([{\"category\": $c}, $map(response.data.series[name != \"Total\"], function($s) { {$s.name: $s.data[$i]} })]) })"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 9,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "category",
+        "stacking": "normal",
+        "showValue": "never",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "xTickLabelRotation": 0,
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 13,
+      "type": "barchart",
+      "title": "Plays by day of week",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_plays_by_dayofweek&time_range=${days}&y_axis=plays",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data.categories, function($c, $i) { $merge([{\"category\": $c}, $map(response.data.series[name != \"Total\"], function($s) { {$s.name: $s.data[$i]} })]) })"
+        }
+      ],
+      "gridPos": {
+        "x": 9,
+        "y": 19,
+        "w": 7,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "category",
+        "stacking": "normal",
+        "showValue": "never",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "xTickLabelRotation": 0,
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": []
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "How streams were delivered",
+      "description": "Direct play sends the file as it is; direct stream repackages it; transcode converts it",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_plays_by_stream_type&time_range=${days}&y_axis=plays",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data.categories, function($c, $i) { $merge([{\"category\": $c}, $map(response.data.series[name != \"Total\"], function($s) { {$s.name: $s.data[$i]} })]) })"
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "category",
+                "destinationType": "time",
+                "dateFormat": "YYYY-MM-DD"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Top",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Most watched TV",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_home_stats&time_range=${days}&stats_count=10",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data[stat_id = \"top_tv\"].rows, function($r) { {\"show\": $r.title, \"plays\": $r.total_plays, \"watch time\": $r.total_duration} })"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing yet"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "watch time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "Most watched movies",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_home_stats&time_range=${days}&stats_count=10",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data[stat_id = \"top_movies\"].rows, function($r) { {\"movie\": $r.title, \"year\": $r.year, \"plays\": $r.total_plays, \"watch time\": $r.total_duration} })"
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 28,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing yet"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "watch time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Users",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_home_stats&time_range=${days}&stats_count=10",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data[stat_id = \"top_users\"].rows, function($r) { {\"user\": $r.friendly_name, \"plays\": $r.total_plays, \"watch time\": $r.total_duration} })"
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 28,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing yet"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "watch time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Platforms",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_home_stats&time_range=${days}&stats_count=10",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data[stat_id = \"top_platforms\"].rows, function($r) { {\"platform\": $r.platform, \"plays\": $r.total_plays, \"watch time\": $r.total_duration} })"
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing yet"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "watch time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Last watched",
+      "description": "",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_home_stats&time_range=${days}&stats_count=10",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data[stat_id = \"last_watched\"].rows, function($r) { {\"title\": $r.grandparent_title ? $r.grandparent_title & \" \u2013 \" & $r.title : $r.title, \"user\": $r.friendly_name, \"player\": $r.player, \"when\": $r.last_watch * 1000} })"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing yet"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "when"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Libraries",
+      "description": "All-time plays per library. when is the last time anything in it was played",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "tautulli"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "tautulli"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "http://tautulli.zimaboard.svc:8181/api/v2?cmd=get_libraries_table",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "$map(response.data.data, function($l) { {\"library\": $l.section_name, \"items\": $l.count, \"seasons or albums\": $l.parent_count, \"episodes or tracks\": $l.child_count, \"plays\": $l.plays, \"watch time\": $l.duration, \"when\": $l.last_accessed * 1000} })"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing yet"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "watch time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "when"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": []
+    }
+  ],
+  "timepicker": {
+    "hidden": true
+  }
+}

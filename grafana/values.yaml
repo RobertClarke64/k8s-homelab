@@ -144,6 +144,9 @@ dashboards:
   media-arr-stack:
     folder: Media
     file: dashboards/media-arr-stack.json
+  media-plex:
+    folder: Media
+    file: dashboards/media-plex.json
   certificates:
     folder: Infrastructure
     file: dashboards/certificates.json
