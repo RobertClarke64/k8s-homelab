@@ -123,6 +123,9 @@ dashboards:
   home-printing:
     folder: Home
     file: dashboards/home-printing.json
+  home-weather:
+    folder: Home
+    file: dashboards/home-weather.json
   apps-immich:
     folder: Self-Hosted Apps
     file: dashboards/apps-immich.json
