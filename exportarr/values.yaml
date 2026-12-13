@@ -1,0 +1,122 @@
+# The apps run on the Zimaboard and are reached through the zimaboard chart's proxy services
+controllers:
+  main:
+    type: deployment
+    strategy: Recreate
+    containers:
+      sonarr:
+        image:
+          repository: ghcr.io/onedr0p/exportarr
+          tag: v2.3.0
+          pullPolicy: IfNotPresent
+        args: [sonarr]
+        env:
+          PORT: "9707"
+          URL: http://sonarr.zimaboard.svc:8989
+          API_KEY:
+            valueFrom:
+              secretKeyRef:
+                name: exportarr
+                key: SONARR_API_KEY
+        resources:
+          requests:
+            cpu: 5m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+      radarr:
+        image:
+          repository: ghcr.io/onedr0p/exportarr
+          tag: v2.3.0
+          pullPolicy: IfNotPresent
+        args: [radarr]
+        env:
+          PORT: "9708"
+          URL: http://radarr.zimaboard.svc:7878
+          API_KEY:
+            valueFrom:
+              secretKeyRef:
+                name: exportarr
+                key: RADARR_API_KEY
+        resources:
+          requests:
+            cpu: 5m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+      lidarr:
+        image:
+          repository: ghcr.io/onedr0p/exportarr
+          tag: v2.3.0
+          pullPolicy: IfNotPresent
+        args: [lidarr]
+        env:
+          PORT: "9709"
+          URL: http://lidarr.zimaboard.svc:8686
+          API_KEY:
+            valueFrom:
+              secretKeyRef:
+                name: exportarr
+                key: LIDARR_API_KEY
+        resources:
+          requests:
+            cpu: 5m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+      prowlarr:
+        image:
+          repository: ghcr.io/onedr0p/exportarr
+          tag: v2.3.0
+          pullPolicy: IfNotPresent
+        args: [prowlarr]
+        env:
+          PORT: "9710"
+          URL: http://prowlarr.zimaboard.svc:9696
+          API_KEY:
+            valueFrom:
+              secretKeyRef:
+                name: exportarr
+                key: PROWLARR_API_KEY
+        resources:
+          requests:
+            cpu: 5m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+
+service:
+  main:
+    controller: main
+    ports:
+      sonarr:
+        port: 9707
+      radarr:
+        port: 9708
+      lidarr:
+        port: 9709
+      prowlarr:
+        port: 9710
+
+serviceMonitor:
+  main:
+    service:
+      identifier: main
+    endpoints:
+      - port: sonarr
+        path: /metrics
+        # Library and queue totals change slowly, and each scrape makes several API calls to the app
+        interval: 2m
+        scrapeTimeout: 1m
+      - port: radarr
+        path: /metrics
+        interval: 2m
+        scrapeTimeout: 1m
+      - port: lidarr
+        path: /metrics
+        interval: 2m
+        scrapeTimeout: 1m
+      - port: prowlarr
+        path: /metrics
+        interval: 2m
+        scrapeTimeout: 1m

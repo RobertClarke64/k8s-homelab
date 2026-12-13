@@ -32,6 +32,7 @@ applications:
         enableSnapshotter: false
   cyberchef: {}
   dvinyl: {}
+  exportarr: {}
   external-secrets:
     extraSyncOptions:
       - ServerSideApply=true
