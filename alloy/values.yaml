@@ -56,5 +56,79 @@ custom:
   configMap:
     create: true
     content: |
-      {{- .Files.Get "config/config.alloy" | trim }}
+      {{- tpl (.Files.Get "config/config.alloy") . | trim }}
     name: alloy
+  # Public addresses probed for the uptime dashboard. Any reply short of a server error counts as up
+  uptimeProbes:
+    - name: amp
+      url: https://amp.robertclarke.co.uk
+    - name: argo
+      url: https://argo.robertclarke.co.uk
+    - name: bar
+      url: https://bar.robertclarke.co.uk
+    - name: barassistant-search
+      url: https://barassistant-search.robertclarke.co.uk
+    - name: barassistant-server
+      url: https://barassistant-server.robertclarke.co.uk
+    - name: bonds
+      url: https://bonds.robertclarke.co.uk
+    - name: chat
+      url: https://chat.robertclarke.co.uk
+    - name: convert
+      url: https://convert.robertclarke.co.uk
+    - name: cyberchef
+      url: https://cyberchef.robertclarke.co.uk
+    - name: dvinyl
+      url: https://dvinyl.robertclarke.co.uk
+    - name: geopulse
+      url: https://geopulse.robertclarke.co.uk
+    - name: grafana
+      url: https://grafana.robertclarke.co.uk
+    - name: home
+      url: https://home.robertclarke.co.uk
+    - name: infisical
+      url: https://infisical.robertclarke.co.uk
+    - name: keep
+      url: https://keep.robertclarke.co.uk
+    - name: lidarr
+      url: https://lidarr.robertclarke.co.uk
+    - name: lubelogger
+      url: https://lubelogger.robertclarke.co.uk
+    - name: mc
+      url: https://mc.robertclarke.co.uk
+    - name: pdf
+      url: https://pdf.robertclarke.co.uk
+    - name: people
+      url: https://people.robertclarke.co.uk
+    - name: photos
+      url: https://photos.robertclarke.co.uk
+    - name: plex
+      url: https://plex.robertclarke.co.uk
+    - name: prowlarr
+      url: https://prowlarr.robertclarke.co.uk
+    - name: qbit
+      url: https://qbit.robertclarke.co.uk
+    - name: radarr
+      url: https://radarr.robertclarke.co.uk
+    - name: recipes
+      url: https://recipes.robertclarke.co.uk
+    - name: website
+      url: https://robertclarke.co.uk
+    - name: seerr
+      url: https://seerr.robertclarke.co.uk
+    - name: slskd
+      url: https://slskd.robertclarke.co.uk
+    - name: sonarr
+      url: https://sonarr.robertclarke.co.uk
+    - name: sonobarr
+      url: https://sonobarr.robertclarke.co.uk
+    - name: tautulli
+      url: https://tautulli.robertclarke.co.uk
+    - name: think
+      url: https://think.robertclarke.co.uk
+    - name: trek
+      url: https://trek.robertclarke.co.uk
+    - name: wanderer
+      url: https://wanderer.robertclarke.co.uk
+    - name: zima
+      url: https://zima.robertclarke.co.uk

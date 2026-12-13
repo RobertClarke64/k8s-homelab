@@ -224,6 +224,38 @@ prometheus.relabel "apiserver" {
 	forward_to = [prometheus.relabel.add_cluster_label.receiver]
 }
 
+// ---------------------------------------------------------------------------
+// Uptime probes
+//
+// Requests each public address in the chart's uptimeProbes values, so a probe covers DNS, the gateway, TLS and the
+// app. Logins answer with redirects or 401/403, so any response short of a server error counts as up.
+// ---------------------------------------------------------------------------
+prometheus.exporter.blackbox "uptime" {
+	config = `
+modules:
+  http_up:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      no_follow_redirects: true
+      valid_status_codes: [200, 201, 202, 204, 301, 302, 303, 307, 308, 401, 403]
+`
+
+	targets = [
+{{- range .Values.custom.uptimeProbes }}
+		{"name" = {{ .name | quote }}, "address" = {{ .url | quote }}, "module" = "http_up", "probe" = {{ .name | quote }}},
+{{- end }}
+	]
+}
+
+prometheus.scrape "uptime" {
+	targets         = prometheus.exporter.blackbox.uptime.targets
+	scrape_interval = "60s"
+	scrape_timeout  = "15s"
+	forward_to      = [prometheus.relabel.add_cluster_label.receiver]
+}
+
 prometheus.relabel "add_cluster_label" {
 	rule {
 		target_label = "cluster"
