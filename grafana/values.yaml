@@ -36,6 +36,16 @@ grafana:
   initChownData:
     enabled: false
 
+  plugins:
+    - felixrelleum-geomapwms-panel@2.0.2
+    - grafana-clickhouse-datasource@4.21.2
+    - grafana-clock-panel@3.1.0
+    - grafana-mqtt-datasource@1.2.0
+    - marcusolsson-hourly-heatmap-panel@2.0.1
+    - pr0ps-trackmap-panel@3.0.2
+    - volkovlabs-image-panel@7.3.0
+    - yesoreyeram-infinity-datasource@4.1.9
+
   sidecar:
     dashboards:
       enabled: true
