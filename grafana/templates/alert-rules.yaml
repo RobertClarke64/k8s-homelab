@@ -1,0 +1,25 @@
+# Alert rules, one group per file in alerting/rule-groups. The files are read as data, so the templating in their
+# summaries is left for Grafana
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: alerts
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  title: Alerts
+{{- range $path, $_ := .Files.Glob "alerting/rule-groups/*.json" }}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: {{ base $path | trimSuffix ".json" }}
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  folderRef: alerts
+  interval: 1m
+  rules: {{ $.Files.Get $path | fromJsonArray | toJson }}
+{{- end }}
