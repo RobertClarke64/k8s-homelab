@@ -62,28 +62,7 @@ grafana:
 
 
 dashboards:
-  k8s-system-api-server:
-    folder: Kubernetes
-    url: "https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-system-api-server.json"
-  k8s-system-coredns:
-    folder: Kubernetes
-    url: "https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-system-coredns.json"
-  k8s-views-global:
-    folder: Kubernetes
-    url: "https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-global.json"
-  k8s-views-namespaces:
-    folder: Kubernetes
-    url: "https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-namespaces.json"
-  k8s-views-nodes:
-    folder: Kubernetes
-    url: "https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-nodes.json"
-  k8s-views-pods:
-    folder: Kubernetes
-    url: "https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-pods.json"
-  k8s-persistent-volumes:
-    folder: Kubernetes
-    url: "https://grafana.com/api/dashboards/11349/revisions/1/download"
-  # Built on ClickHouse. file is a path in this chart, inlined as the dashboard JSON
+  # file is a path in this chart, inlined as the dashboard JSON
   k8s-resources:
     folder: Kubernetes
     file: dashboards/kubernetes-resources.json
