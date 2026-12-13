@@ -861,7 +861,7 @@
     {
       "id": 15,
       "type": "row",
-      "title": "History",
+      "title": "Camera",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -873,6 +873,145 @@
     },
     {
       "id": 16,
+      "type": "volkovlabs-image-panel",
+      "title": "Camera",
+      "description": "Live view through Home Assistant",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 16,
+        "h": 12
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "home-assistant"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "home-assistant"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "https://home.robertclarke.co.uk/api/states/camera.bambu_lab_p1s_camera",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "attributes",
+          "columns": [
+            {
+              "selector": "access_token",
+              "text": "value",
+              "type": "string"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "'https://home.robertclarke.co.uk/api/camera_proxy_stream/camera.bambu_lab_p1s_camera?token=' + value",
+              "text": "url",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "mediaSources": [
+          {
+            "field": "url",
+            "id": "url",
+            "type": "image",
+            "refId": "A"
+          }
+        ],
+        "toolbar": false,
+        "widthMode": "auto",
+        "heightMode": "auto",
+        "scale": "auto",
+        "noResultsMessage": "Not available"
+      }
+    },
+    {
+      "id": 17,
+      "type": "volkovlabs-image-panel",
+      "title": "Current print",
+      "description": "Preview of the plate being printed, or the last one",
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 8,
+        "h": 12
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "home-assistant"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "home-assistant"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "https://home.robertclarke.co.uk/api/states/image.bambu_lab_p1s_cover_image",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "attributes",
+          "columns": [
+            {
+              "selector": "entity_picture",
+              "text": "value",
+              "type": "string"
+            }
+          ],
+          "computed_columns": [
+            {
+              "selector": "'https://home.robertclarke.co.uk' + value",
+              "text": "url",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "mediaSources": [
+          {
+            "field": "url",
+            "id": "url",
+            "type": "image",
+            "refId": "A"
+          }
+        ],
+        "toolbar": false,
+        "widthMode": "auto",
+        "heightMode": "auto",
+        "scale": "auto",
+        "noResultsMessage": "Not available"
+      }
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "History",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
       "type": "state-timeline",
       "title": "Printing",
       "description": "When the nozzle had a target temperature, meaning a print or preheat was running",
@@ -883,7 +1022,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 23,
         "w": 24,
         "h": 4
       },
@@ -951,7 +1090,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 20,
       "type": "timeseries",
       "title": "Temperatures",
       "description": "",
@@ -961,7 +1100,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 27,
         "w": 16,
         "h": 8
       },
@@ -1038,7 +1177,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 21,
       "type": "timeseries",
       "title": "Progress",
       "description": "",
@@ -1048,7 +1187,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 14,
+        "y": 27,
         "w": 8,
         "h": 8
       },
@@ -1103,7 +1242,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 22,
       "type": "timeseries",
       "title": "Fans",
       "description": "",
@@ -1113,7 +1252,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 35,
         "w": 8,
         "h": 8
       },
@@ -1167,7 +1306,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 23,
       "type": "timeseries",
       "title": "Plug power",
       "description": "",
@@ -1177,7 +1316,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 22,
+        "y": 35,
         "w": 8,
         "h": 8
       },
@@ -1231,7 +1370,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 24,
       "type": "timeseries",
       "title": "AMS humidity",
       "description": "",
@@ -1241,7 +1380,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 22,
+        "y": 35,
         "w": 8,
         "h": 8
       },
