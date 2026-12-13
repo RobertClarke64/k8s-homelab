@@ -597,7 +597,8 @@
             "fixedColor": "#3987e5"
           },
           "min": 0,
-          "unit": "short"
+          "unit": "short",
+          "displayName": "${__data.fields.host}"
         },
         "overrides": []
       },

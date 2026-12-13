@@ -458,7 +458,7 @@
             "fixedColor": "#3987e5"
           },
           "min": 0,
-          "displayName": "${__field.displayName}"
+          "displayName": "${__data.fields.registry}"
         },
         "overrides": []
       },
