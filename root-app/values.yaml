@@ -131,6 +131,7 @@ applications:
   grafana:
     extraSyncOptions:
       - ServerSideApply=true
+  unpoller: {}
   wanderer: {}
   karakeep:
     extraNamespaceLabels:

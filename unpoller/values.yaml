@@ -1,0 +1,50 @@
+controllers:
+  main:
+    type: deployment
+    strategy: Recreate
+    containers:
+      main:
+        image:
+          repository: ghcr.io/unpoller/unpoller
+          tag: v5.12.0
+          pullPolicy: IfNotPresent
+        # Overrides for the example config the image ships as its default
+        env:
+          UP_UNIFI_DEFAULT_URL: https://192.168.1.1
+          UP_UNIFI_DEFAULT_API_KEY:
+            valueFrom:
+              secretKeyRef:
+                name: unpoller
+                key: UNIFI_API_KEY
+          # On UniFi OS consoles each device-tags request leaks a connection inside the console until it runs out of
+          # memory (unpoller issue #1119), which is what crashed the Dream Router before
+          UP_UNIFI_DEFAULT_SKIP_DEVICE_TAGS: "true"
+          # The newer Integration/v1 collections are extra API calls per poll; the classic API covers devices and clients
+          UP_UNIFI_DEFAULT_SKIP_INTEGRATION_0: all
+          # How often unpoller polls the console. Scrapes are served from its cache in between
+          UP_PROMETHEUS_INTERVAL: 60s
+          UP_INFLUXDB_DISABLE: "true"
+          UP_POLLER_QUIET: "true"
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            memory: 192Mi
+
+service:
+  main:
+    controller: main
+    ports:
+      metrics:
+        port: 9130
+
+serviceMonitor:
+  main:
+    service:
+      identifier: main
+    endpoints:
+      - port: metrics
+        path: /metrics
+        interval: 60s
+        scrapeTimeout: 30s
