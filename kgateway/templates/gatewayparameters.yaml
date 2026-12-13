@@ -1,0 +1,11 @@
+# Merged over kgateway's defaults for the gateway proxy
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayParameters
+metadata:
+  name: http
+  namespace: kgateway-system
+spec:
+  kube:
+    service:
+      # Keeps clients' own addresses; with Cluster, kube-proxy rewrites every source to the node's address
+      externalTrafficPolicy: Local

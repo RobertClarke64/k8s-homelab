@@ -25,6 +25,7 @@ spec:
               total_duration: "%DURATION%"
               resp_backend_service_time: "%RESP(X-ENVOY-UPSTREAM-SERVICE-TIME)%"
               req_x_forwarded_for: "%REQ(X-FORWARDED-FOR)%"
+              client: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
               user_agent: "%REQ(USER-AGENT)%"
               request_id: "%REQ(X-REQUEST-ID)%"
               authority: "%REQ(:AUTHORITY)%"
