@@ -1,0 +1,878 @@
+{
+  "uid": "k8s-changes-clickhouse",
+  "title": "Kubernetes / Changes",
+  "description": "Rollouts, Argo CD syncs, restarts and warnings on one timeline, from kube-state-metrics, Argo CD and Kubernetes events",
+  "tags": [
+    "kubernetes",
+    "changes",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Rollouts",
+      "description": "Deployment revisions created in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM (SELECT r.ns AS ns, o.deployment AS deployment, r.rs AS rs, toDateTime(r.created) AS t FROM (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, max(Value) AS created FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS r LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS deployment FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS o USING (ns, rs) WHERE r.created BETWEEN toUnixTimestamp($__fromTime) AND toUnixTimestamp($__toTime))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3987e5"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3987e5",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Argo CD syncs",
+      "description": "Completed sync operations in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM (SELECT Timestamp AS t, LogAttributes['name'] AS app, LogAttributes['msg'] AS msg FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted' AND $__timeFilter(Timestamp))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#d95926"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#d95926",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Container restarts",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(sum(n), 0) FROM (SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM (SELECT TimeUnix, Attributes, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_status_restarts_total' AND $__timeFilter(TimeUnix) WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND Value > pv)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#199e70"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#199e70",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Warnings",
+      "description": "Kubernetes warning events in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM (SELECT Timestamp AS t, LogAttributes['namespace'] AS ns, LogAttributes['kind'] AS object_kind, LogAttributes['name'] AS name, LogAttributes['reason'] AS reason, LogAttributes['msg'] AS msg FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['type'] = 'Warning' AND $__timeFilter(Timestamp))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#c98500"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#c98500",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Apps out of sync",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(sync != 'Synced') FROM (SELECT Attributes['name'] AS app, argMax(Attributes['health_status'], TimeUnix) AS health, argMax(Attributes['sync_status'], TimeUnix) AS sync FROM default.otel_metrics_gauge WHERE MetricName = 'argocd_app_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0ca30c",
+                "value": null
+              },
+              {
+                "color": "#fab219",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Apps unhealthy",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(health != 'Healthy') FROM (SELECT Attributes['name'] AS app, argMax(Attributes['health_status'], TimeUnix) AS health, argMax(Attributes['sync_status'], TimeUnix) AS sync FROM default.otel_metrics_gauge WHERE MetricName = 'argocd_app_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0ca30c",
+                "value": null
+              },
+              {
+                "color": "#d03b3b",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Changes per hour",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "1h",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, value FROM ((SELECT toStartOfInterval(t, INTERVAL $__interval_s SECOND) AS t, 'Rollouts' AS g, toFloat64(count()) AS value FROM (SELECT r.ns AS ns, o.deployment AS deployment, r.rs AS rs, toDateTime(r.created) AS t FROM (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, max(Value) AS created FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS r LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS deployment FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS o USING (ns, rs) WHERE r.created BETWEEN toUnixTimestamp($__fromTime) AND toUnixTimestamp($__toTime)) GROUP BY t) UNION ALL (SELECT toStartOfInterval(t, INTERVAL $__interval_s SECOND) AS t, 'Syncs' AS g, toFloat64(count()) AS value FROM (SELECT Timestamp AS t, LogAttributes['name'] AS app, LogAttributes['msg'] AS msg FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted' AND $__timeFilter(Timestamp)) GROUP BY t) UNION ALL (SELECT toStartOfInterval(t, INTERVAL $__interval_s SECOND) AS t, 'Restarts' AS g, toFloat64(sum(n)) AS value FROM (SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM (SELECT TimeUnix, Attributes, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_status_restarts_total' AND $__timeFilter(TimeUnix) WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND Value > pv) GROUP BY t) UNION ALL (SELECT toStartOfInterval(t, INTERVAL $__interval_s SECOND) AS t, 'Warnings' AS g, toFloat64(count()) AS value FROM (SELECT Timestamp AS t, LogAttributes['namespace'] AS ns, LogAttributes['kind'] AS object_kind, LogAttributes['name'] AS name, LogAttributes['reason'] AS reason, LogAttributes['msg'] AS msg FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['type'] = 'Warning' AND $__timeFilter(Timestamp)) GROUP BY t)) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "displayName": "${__field.labels.g}",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 0,
+            "barWidthFactor": 0.8,
+            "lineWidth": 0,
+            "fillOpacity": 90,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "axisBorderShow": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rollouts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Syncs"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Restarts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Warnings"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#c98500"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "state-timeline",
+      "title": "Argo CD apps that needed attention",
+      "description": "Apps that were out of sync or unhealthy at some point in the time range. Empty when everything stayed fine",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, value FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['name'] AS g, min(if(Attributes['health_status'] != 'Healthy', 0, if(Attributes['sync_status'] != 'Synced', 1, 2))) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'argocd_app_info' AND $__timeFilter(TimeUnix) GROUP BY t, g) WHERE g IN (SELECT g FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['name'] AS g, min(if(Attributes['health_status'] != 'Healthy', 0, if(Attributes['sync_status'] != 'Synced', 1, 2))) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'argocd_app_info' AND $__timeFilter(TimeUnix) GROUP BY t, g) GROUP BY g HAVING min(value) < 2) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.g}",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#d03b3b",
+                "value": null
+              },
+              {
+                "color": "#fab219",
+                "value": 1
+              },
+              {
+                "color": "#0ca30c",
+                "value": 2
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "2": {
+                  "text": "synced",
+                  "color": "#0ca30c"
+                },
+                "1": {
+                  "text": "out of sync",
+                  "color": "#fab219"
+                },
+                "0": {
+                  "text": "unhealthy",
+                  "color": "#d03b3b"
+                }
+              }
+            }
+          ],
+          "noValue": "Every app stayed synced and healthy"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.85,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Most changed",
+      "description": "Deployments with the most rollouts in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT ns AS namespace, deployment, count() AS rollouts, max(t) AS last FROM (SELECT r.ns AS ns, o.deployment AS deployment, r.rs AS rs, toDateTime(r.created) AS t FROM (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, max(Value) AS created FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS r LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS deployment FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS o USING (ns, rs) WHERE r.created BETWEEN toUnixTimestamp($__fromTime) AND toUnixTimestamp($__toTime)) GROUP BY ns, deployment ORDER BY rollouts DESC, last DESC LIMIT 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rollouts"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#184f95",
+                      "value": null
+                    },
+                    {
+                      "color": "#1c5cab",
+                      "value": 1.25
+                    },
+                    {
+                      "color": "#256abf",
+                      "value": 2.5
+                    },
+                    {
+                      "color": "#2a78d6",
+                      "value": 3.75
+                    },
+                    {
+                      "color": "#3987e5",
+                      "value": 5.0
+                    },
+                    {
+                      "color": "#5598e7",
+                      "value": 6.25
+                    },
+                    {
+                      "color": "#6da7ec",
+                      "value": 7.5
+                    },
+                    {
+                      "color": "#86b6ef",
+                      "value": 8.75
+                    },
+                    {
+                      "color": "#9ec5f4",
+                      "value": 10.0
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Change log",
+      "description": "Newest first, up to 300 entries",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT t AS time, kind, namespace, object, detail FROM (SELECT t, 'rollout' AS kind, ns AS namespace, deployment AS object, concat('new ReplicaSet ', rs) AS detail FROM (SELECT r.ns AS ns, o.deployment AS deployment, r.rs AS rs, toDateTime(r.created) AS t FROM (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, max(Value) AS created FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS r LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS deployment FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, rs) AS o USING (ns, rs) WHERE r.created BETWEEN toUnixTimestamp($__fromTime) AND toUnixTimestamp($__toTime)) UNION ALL SELECT t, 'sync' AS kind, 'argocd' AS namespace, app AS object, replaceRegexpAll(msg, '([0-9a-f]{7})[0-9a-f]{33}', '\\\\1') AS detail FROM (SELECT Timestamp AS t, LogAttributes['name'] AS app, LogAttributes['msg'] AS msg FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted' AND $__timeFilter(Timestamp)) UNION ALL SELECT t, 'restart' AS kind, ns AS namespace, concat(pod, ' / ', container) AS object, concat(toString(n), ' restart', if(n > 1, 's', '')) AS detail FROM (SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM (SELECT TimeUnix, Attributes, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_status_restarts_total' AND $__timeFilter(TimeUnix) WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND Value > pv) UNION ALL SELECT t, 'warning' AS kind, ns AS namespace, concat(lower(object_kind), '/', name) AS object, concat(reason, ': ', msg) AS detail FROM (SELECT Timestamp AS t, LogAttributes['namespace'] AS ns, LogAttributes['kind'] AS object_kind, LogAttributes['name'] AS name, LogAttributes['reason'] AS reason, LogAttributes['msg'] AS msg FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['type'] = 'Warning' AND $__timeFilter(Timestamp))) ORDER BY time DESC LIMIT 300"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "kind"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "rollout": {
+                        "text": "rollout",
+                        "color": "#3987e5"
+                      },
+                      "sync": {
+                        "text": "sync",
+                        "color": "#d95926"
+                      },
+                      "restart": {
+                        "text": "restart",
+                        "color": "#199e70"
+                      },
+                      "warning": {
+                        "text": "warning",
+                        "color": "#c98500"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "kind"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    }
+  ]
+}

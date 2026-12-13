@@ -78,6 +78,12 @@ dashboards:
   k8s-right-sizing:
     folder: Kubernetes
     file: dashboards/kubernetes-right-sizing.json
+  k8s-changes:
+    folder: Kubernetes
+    file: dashboards/kubernetes-changes.json
+  k8s-image-freshness:
+    folder: Kubernetes
+    file: dashboards/kubernetes-image-freshness.json
   observability-health:
     folder: Observability
     file: dashboards/observability-health.json
@@ -114,6 +120,9 @@ dashboards:
   home-appliances:
     folder: Home
     file: dashboards/home-appliances.json
+  home-printing:
+    folder: Home
+    file: dashboards/home-printing.json
   apps-immich:
     folder: Self-Hosted Apps
     file: dashboards/apps-immich.json
@@ -129,6 +138,12 @@ dashboards:
   network-unifi:
     folder: Network
     file: dashboards/network-unifi.json
+  services-uptime:
+    folder: Services
+    file: dashboards/services-uptime.json
+  security-public-traffic:
+    folder: Security
+    file: dashboards/security-public-traffic.json
   certificates:
     folder: Infrastructure
     file: dashboards/certificates.json

@@ -1,0 +1,705 @@
+{
+  "uid": "k8s-images-clickhouse",
+  "title": "Kubernetes / Image freshness",
+  "description": "Every running container's image and tag, how long it has run and when it was last rolled out, from kube-state-metrics",
+  "tags": [
+    "kubernetes",
+    "images",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Images",
+      "description": "Distinct images running",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT uniqExact(spec) FROM (SELECT ns, workload, container, any(spec) AS spec, any(registry) AS registry, any(repo) AS repo, any(tag) AS tag, any(pinned) AS pinned, min(started) AS started FROM (SELECT c.ns AS ns, o.workload AS workload, c.container AS container, c.spec AS spec, if(position(splitByChar('/', c.spec)[1], '.') > 0 OR position(splitByChar('/', c.spec)[1], ':') > 0, splitByChar('/', c.spec)[1], 'docker.io') AS registry, replaceRegexpOne(splitByChar('@', c.spec)[1], ':[^:/]+$', '') AS repo, if(position(arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1), ':') > 0, arrayElement(splitByChar(':', arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1)), -1), '') AS tag, position(c.spec, '@sha256:') > 0 AS pinned, s.started AS started FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, any(Attributes['image_spec']) AS spec FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS workload FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod) AS o USING (ns, pod) LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, max(Value) AS started FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_state_started' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS s ON s.ns = c.ns AND s.pod = c.pod AND s.container = c.container) GROUP BY ns, workload, container)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3987e5"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3987e5",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Containers",
+      "description": "Running containers, counting each replica",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM (SELECT c.ns AS ns, o.workload AS workload, c.container AS container, c.spec AS spec, if(position(splitByChar('/', c.spec)[1], '.') > 0 OR position(splitByChar('/', c.spec)[1], ':') > 0, splitByChar('/', c.spec)[1], 'docker.io') AS registry, replaceRegexpOne(splitByChar('@', c.spec)[1], ':[^:/]+$', '') AS repo, if(position(arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1), ':') > 0, arrayElement(splitByChar(':', arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1)), -1), '') AS tag, position(c.spec, '@sha256:') > 0 AS pinned, s.started AS started FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, any(Attributes['image_spec']) AS spec FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS workload FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod) AS o USING (ns, pod) LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, max(Value) AS started FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_state_started' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS s ON s.ns = c.ns AND s.pod = c.pod AND s.container = c.container)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#199e70"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#199e70",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Moving or no tag",
+      "description": "Images with no tag, or a tag like latest or main that moves. They can change on any restart, and Renovate can't track them",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf((tag = '' OR tag IN ('latest', 'main', 'master', 'develop', 'dev', 'nightly', 'edge', 'stable')) AND NOT pinned) FROM (SELECT ns, workload, container, any(spec) AS spec, any(registry) AS registry, any(repo) AS repo, any(tag) AS tag, any(pinned) AS pinned, min(started) AS started FROM (SELECT c.ns AS ns, o.workload AS workload, c.container AS container, c.spec AS spec, if(position(splitByChar('/', c.spec)[1], '.') > 0 OR position(splitByChar('/', c.spec)[1], ':') > 0, splitByChar('/', c.spec)[1], 'docker.io') AS registry, replaceRegexpOne(splitByChar('@', c.spec)[1], ':[^:/]+$', '') AS repo, if(position(arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1), ':') > 0, arrayElement(splitByChar(':', arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1)), -1), '') AS tag, position(c.spec, '@sha256:') > 0 AS pinned, s.started AS started FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, any(Attributes['image_spec']) AS spec FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS workload FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod) AS o USING (ns, pod) LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, max(Value) AS started FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_state_started' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS s ON s.ns = c.ns AND s.pod = c.pod AND s.container = c.container) GROUP BY ns, workload, container)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0ca30c",
+                "value": null
+              },
+              {
+                "color": "#fab219",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Pinned by digest",
+      "description": "Images referenced by an exact sha256 digest",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(pinned) FROM (SELECT ns, workload, container, any(spec) AS spec, any(registry) AS registry, any(repo) AS repo, any(tag) AS tag, any(pinned) AS pinned, min(started) AS started FROM (SELECT c.ns AS ns, o.workload AS workload, c.container AS container, c.spec AS spec, if(position(splitByChar('/', c.spec)[1], '.') > 0 OR position(splitByChar('/', c.spec)[1], ':') > 0, splitByChar('/', c.spec)[1], 'docker.io') AS registry, replaceRegexpOne(splitByChar('@', c.spec)[1], ':[^:/]+$', '') AS repo, if(position(arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1), ':') > 0, arrayElement(splitByChar(':', arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1)), -1), '') AS tag, position(c.spec, '@sha256:') > 0 AS pinned, s.started AS started FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, any(Attributes['image_spec']) AS spec FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS workload FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod) AS o USING (ns, pod) LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, max(Value) AS started FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_state_started' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS s ON s.ns = c.ns AND s.pod = c.pod AND s.container = c.container) GROUP BY ns, workload, container)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#9085e9"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#9085e9",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Not updated in 90 days",
+      "description": "Deployments whose newest ReplicaSet is over 90 days old, so their image hasn't changed in that time",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(toUnixTimestamp($__toTime) - rolled > 7776000) FROM (SELECT Attributes['namespace'] AS ns, any(o.owner) AS workload, max(Value) AS rolled FROM default.otel_metrics_gauge AS m LEFT JOIN (SELECT Attributes['namespace'] AS ns2, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns2, rs) AS o ON o.ns2 = m.Attributes['namespace'] AND o.rs = m.Attributes['replicaset'] WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, o.owner)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0ca30c",
+                "value": null
+              },
+              {
+                "color": "#fab219",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Oldest rollout",
+      "description": "Time since the least recently updated Deployment changed",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT max(toUnixTimestamp($__toTime) - rolled) FROM (SELECT Attributes['namespace'] AS ns, any(o.owner) AS workload, max(Value) AS rolled FROM default.otel_metrics_gauge AS m LEFT JOIN (SELECT Attributes['namespace'] AS ns2, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns2, rs) AS o ON o.ns2 = m.Attributes['namespace'] AND o.rs = m.Attributes['replicaset'] WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, o.owner)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#d55181"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#d55181",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "Images by registry",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT registry, uniqExact(spec) AS images FROM (SELECT ns, workload, container, any(spec) AS spec, any(registry) AS registry, any(repo) AS repo, any(tag) AS tag, any(pinned) AS pinned, min(started) AS started FROM (SELECT c.ns AS ns, o.workload AS workload, c.container AS container, c.spec AS spec, if(position(splitByChar('/', c.spec)[1], '.') > 0 OR position(splitByChar('/', c.spec)[1], ':') > 0, splitByChar('/', c.spec)[1], 'docker.io') AS registry, replaceRegexpOne(splitByChar('@', c.spec)[1], ':[^:/]+$', '') AS repo, if(position(arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1), ':') > 0, arrayElement(splitByChar(':', arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1)), -1), '') AS tag, position(c.spec, '@sha256:') > 0 AS pinned, s.started AS started FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, any(Attributes['image_spec']) AS spec FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS workload FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod) AS o USING (ns, pod) LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, max(Value) AS started FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_state_started' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS s ON s.ns = c.ns AND s.pod = c.pod AND s.container = c.container) GROUP BY ns, workload, container) GROUP BY registry ORDER BY images DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3987e5"
+          },
+          "min": 0,
+          "displayName": "${__field.displayName}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "lcd",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "minVizHeight": 14,
+        "reduceOptions": {
+          "values": true,
+          "calcs": [],
+          "fields": "/^images$/"
+        },
+        "namePlacement": "left",
+        "sizing": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "Time since each Deployment was last updated",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 16,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT multiIf(a < 604800, 'this week', a < 2592000, '1\u20134 weeks', a < 7776000, '1\u20133 months', a < 31536000, '3\u201312 months', 'over a year') AS age, count() AS deployments, any(o) AS ord FROM (SELECT toUnixTimestamp($__toTime) - rolled AS a, multiIf(a < 604800, 1, a < 2592000, 2, a < 7776000, 3, a < 31536000, 4, 5) AS o FROM (SELECT Attributes['namespace'] AS ns, any(o.owner) AS workload, max(Value) AS rolled FROM default.otel_metrics_gauge AS m LEFT JOIN (SELECT Attributes['namespace'] AS ns2, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns2, rs) AS o ON o.ns2 = m.Attributes['namespace'] AND o.rs = m.Attributes['replicaset'] WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, o.owner)) GROUP BY age ORDER BY ord"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3987e5"
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0,
+            "axisBorderShow": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ord"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "age",
+        "orientation": "auto",
+        "barWidth": 0.6,
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
+        },
+        "xTickLabelRotation": 0,
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Containers",
+      "description": "unchanged_for is the time since the Deployment's newest ReplicaSet was created; other workload kinds don't have one. running_for is how long the longest-running replica has been up",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT w.ns AS namespace, w.workload AS workload, w.container AS container, w.repo AS image, if(w.pinned, 'digest', if(w.tag = '', '(none)', w.tag)) AS tag, if(r.rolled > 0, toUnixTimestamp($__toTime) - r.rolled, NULL) AS unchanged_for, toUnixTimestamp($__toTime) - w.started AS running_for FROM (SELECT ns, workload, container, any(spec) AS spec, any(registry) AS registry, any(repo) AS repo, any(tag) AS tag, any(pinned) AS pinned, min(started) AS started FROM (SELECT c.ns AS ns, o.workload AS workload, c.container AS container, c.spec AS spec, if(position(splitByChar('/', c.spec)[1], '.') > 0 OR position(splitByChar('/', c.spec)[1], ':') > 0, splitByChar('/', c.spec)[1], 'docker.io') AS registry, replaceRegexpOne(splitByChar('@', c.spec)[1], ':[^:/]+$', '') AS repo, if(position(arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1), ':') > 0, arrayElement(splitByChar(':', arrayElement(splitByChar('/', splitByChar('@', c.spec)[1]), -1)), -1), '') AS tag, position(c.spec, '@sha256:') > 0 AS pinned, s.started AS started FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, any(Attributes['image_spec']) AS spec FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS workload FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod) AS o USING (ns, pod) LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, max(Value) AS started FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_state_started' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS s ON s.ns = c.ns AND s.pod = c.pod AND s.container = c.container) GROUP BY ns, workload, container) AS w LEFT JOIN (SELECT Attributes['namespace'] AS ns, any(o.owner) AS workload, max(Value) AS rolled FROM default.otel_metrics_gauge AS m LEFT JOIN (SELECT Attributes['namespace'] AS ns2, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_owner' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns2, rs) AS o ON o.ns2 = m.Attributes['namespace'] AND o.rs = m.Attributes['replicaset'] WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_replicaset_created' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, o.owner) AS r ON r.ns = w.ns AND r.workload = w.workload ORDER BY unchanged_for DESC NULLS LAST, running_for DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "unchanged_for"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#3987e5",
+                      "value": null
+                    },
+                    {
+                      "color": "#fab219",
+                      "value": 7776000
+                    },
+                    {
+                      "color": "#ec835a",
+                      "value": 31536000
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "running_for"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tag"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "latest": {
+                        "color": "#fab219"
+                      },
+                      "main": {
+                        "color": "#fab219"
+                      },
+                      "master": {
+                        "color": "#fab219"
+                      },
+                      "develop": {
+                        "color": "#fab219"
+                      },
+                      "dev": {
+                        "color": "#fab219"
+                      },
+                      "nightly": {
+                        "color": "#fab219"
+                      },
+                      "edge": {
+                        "color": "#fab219"
+                      },
+                      "stable": {
+                        "color": "#fab219"
+                      },
+                      "(none)": {
+                        "color": "#fab219"
+                      },
+                      "digest": {
+                        "color": "#9085e9"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,1098 @@
+{
+  "uid": "security-traffic",
+  "title": "Security / Public traffic",
+  "description": "Who reaches the public hostnames, what they ask for and what gets refused, from the gateway's access logs",
+  "tags": [
+    "security",
+    "gateway",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "From the internet",
+      "description": "Requests from public addresses in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8'))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3987e5"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3987e5",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Visitors",
+      "description": "Distinct public addresses",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT uniqExact(JSONExtractString(Body, 'client')) FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8'))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#199e70"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#199e70",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Refused",
+      "description": "401 and 403 answers to the internet: logins required or access denied",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(JSONExtractUInt(Body, 'response_code') IN (401, 403)) FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8'))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#c98500"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#c98500",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Scanner requests",
+      "description": "Requests for paths like /.env, /.git or /wp-login.php that only scanners ask for",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(match(lower(splitByChar('?', JSONExtractString(Body, 'path'))[1]), '(^|/)(\\\\.env|\\\\.git|\\\\.svn|\\\\.ds_store|wp-(login|admin|content|includes)|xmlrpc\\\\.php|phpmyadmin|cgi-bin|vendor/phpunit|boaform|actuator|\\\\.aws|config\\\\.(json|php|yml)|server-status|owa/|autodiscover|hnap1|setup\\\\.cgi)|credentials|\\\\.(ini|log|bak|sql)$')) FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8'))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0ca30c",
+                "value": null
+              },
+              {
+                "color": "#fab219",
+                "value": 1
+              },
+              {
+                "color": "#ec835a",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Server errors",
+      "description": "5xx answers to the internet",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(JSONExtractUInt(Body, 'response_code') >= 500) FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8'))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0ca30c",
+                "value": null
+              },
+              {
+                "color": "#fab219",
+                "value": 1
+              },
+              {
+                "color": "#d03b3b",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Share from outside",
+      "description": "Requests from the internet as a share of all requests through the gateway, the rest coming from the LAN and the cluster",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "5m",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8'))) / count() FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#9085e9"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#9085e9",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "justifyMode": "center",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Internet requests by answer",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "15m",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(Timestamp) AS t, multiIf(JSONExtractUInt(Body, 'response_code') < 300, '2xx', JSONExtractUInt(Body, 'response_code') < 400, '3xx', JSONExtractUInt(Body, 'response_code') < 500, '4xx', '5xx') AS g, toFloat64(count()) AS value FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8')) AND JSONExtractUInt(Body, 'response_code') >= 200 GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "displayName": "${__field.labels.g}",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 0,
+            "barWidthFactor": 0.8,
+            "lineWidth": 0,
+            "fillOpacity": 90,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "axisBorderShow": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#fab219"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d03b3b"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "bargauge",
+      "title": "Busiest public hostnames",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '') AS host, count() AS requests FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8')) GROUP BY host ORDER BY requests DESC LIMIT 10"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#3987e5"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "lcd",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "reduceOptions": {
+          "values": true,
+          "calcs": [],
+          "fields": "/^requests$/"
+        },
+        "sizing": "auto"
+      },
+      "description": "Requests from the internet"
+    },
+    {
+      "id": 9,
+      "type": "state-timeline",
+      "title": "Refusals by hostname",
+      "description": "4xx answers to the internet per interval, for the 12 hostnames with the most. Brighter means more",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "15m",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(Timestamp) AS t, replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '') AS g, toFloat64(countIf(JSONExtractUInt(Body, 'response_code') >= 400 AND JSONExtractUInt(Body, 'response_code') < 500)) AS value FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8')) AND replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '') != '' AND replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '') IN (SELECT replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '') FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8')) AND JSONExtractUInt(Body, 'response_code') >= 400 AND JSONExtractUInt(Body, 'response_code') < 500 GROUP BY replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '') ORDER BY count() DESC LIMIT 12) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.g}",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#184f95",
+                "value": null
+              },
+              {
+                "color": "#1c5cab",
+                "value": 6.25
+              },
+              {
+                "color": "#256abf",
+                "value": 12.5
+              },
+              {
+                "color": "#2a78d6",
+                "value": 18.75
+              },
+              {
+                "color": "#3987e5",
+                "value": 25.0
+              },
+              {
+                "color": "#5598e7",
+                "value": 31.25
+              },
+              {
+                "color": "#6da7ec",
+                "value": 37.5
+              },
+              {
+                "color": "#86b6ef",
+                "value": 43.75
+              },
+              {
+                "color": "#9ec5f4",
+                "value": 50.0
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": false,
+        "rowHeight": 0.85,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Top visitors",
+      "description": "Public addresses by number of requests. refused_share is the share answered with a 4xx",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT JSONExtractString(Body, 'client') AS address, count() AS requests, uniqExact(replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '')) AS hostnames, countIf(JSONExtractUInt(Body, 'response_code') >= 400 AND JSONExtractUInt(Body, 'response_code') < 500) / count() AS refused_share, countIf(match(lower(splitByChar('?', JSONExtractString(Body, 'path'))[1]), '(^|/)(\\\\.env|\\\\.git|\\\\.svn|\\\\.ds_store|wp-(login|admin|content|includes)|xmlrpc\\\\.php|phpmyadmin|cgi-bin|vendor/phpunit|boaform|actuator|\\\\.aws|config\\\\.(json|php|yml)|server-status|owa/|autodiscover|hnap1|setup\\\\.cgi)|credentials|\\\\.(ini|log|bak|sql)$')) AS scanner, min(Timestamp) AS first_seen, max(Timestamp) AS last_seen, topK(1)(JSONExtractString(Body, 'user_agent'))[1] AS user_agent FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8')) GROUP BY address ORDER BY requests DESC LIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "refused_share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "lcd",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#3987e5",
+                      "value": null
+                    },
+                    {
+                      "color": "#fab219",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "#ec835a",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#184f95",
+                      "value": null
+                    },
+                    {
+                      "color": "#1c5cab",
+                      "value": 62.5
+                    },
+                    {
+                      "color": "#256abf",
+                      "value": 125.0
+                    },
+                    {
+                      "color": "#2a78d6",
+                      "value": 187.5
+                    },
+                    {
+                      "color": "#3987e5",
+                      "value": 250.0
+                    },
+                    {
+                      "color": "#5598e7",
+                      "value": 312.5
+                    },
+                    {
+                      "color": "#6da7ec",
+                      "value": 375.0
+                    },
+                    {
+                      "color": "#86b6ef",
+                      "value": 437.5
+                    },
+                    {
+                      "color": "#9ec5f4",
+                      "value": 500.0
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scanner"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#898781",
+                      "value": null
+                    },
+                    {
+                      "color": "#ec835a",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "first_seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "address"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Look up this address",
+                    "url": "https://ipinfo.io/${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Paths that weren't found",
+      "description": "404 answers to the internet. scanner_path marks paths that only vulnerability scanners ask for",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT p AS path, match(lower(p), '(^|/)(\\\\.env|\\\\.git|\\\\.svn|\\\\.ds_store|wp-(login|admin|content|includes)|xmlrpc\\\\.php|phpmyadmin|cgi-bin|vendor/phpunit|boaform|actuator|\\\\.aws|config\\\\.(json|php|yml)|server-status|owa/|autodiscover|hnap1|setup\\\\.cgi)|credentials|\\\\.(ini|log|bak|sql)$') AS scanner_path, count() AS requests, uniqExact(ip) AS addresses, groupUniqArray(3)(host) AS hostnames FROM (SELECT splitByChar('?', JSONExtractString(Body, 'path'))[1] AS p, JSONExtractString(Body, 'client') AS ip, replaceRegexpOne(JSONExtractString(Body, 'authority'), ':[0-9]+$', '') AS host FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND NOT (NOT isIPv4String(JSONExtractString(Body, 'client')) OR isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '127.0.0.0/8')) AND JSONExtractUInt(Body, 'response_code') = 404) GROUP BY p ORDER BY requests DESC LIMIT 40"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scanner_path"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "scanner",
+                        "color": "#ec835a"
+                      },
+                      "0": {
+                        "text": "",
+                        "color": "transparent"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#184f95",
+                      "value": null
+                    },
+                    {
+                      "color": "#1c5cab",
+                      "value": 12.5
+                    },
+                    {
+                      "color": "#256abf",
+                      "value": 25.0
+                    },
+                    {
+                      "color": "#2a78d6",
+                      "value": 37.5
+                    },
+                    {
+                      "color": "#3987e5",
+                      "value": 50.0
+                    },
+                    {
+                      "color": "#5598e7",
+                      "value": 62.5
+                    },
+                    {
+                      "color": "#6da7ec",
+                      "value": 75.0
+                    },
+                    {
+                      "color": "#86b6ef",
+                      "value": 87.5
+                    },
+                    {
+                      "color": "#9ec5f4",
+                      "value": 100.0
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    }
+  ]
+}
