@@ -1,0 +1,52 @@
+# Alerts go to a Fluxer channel through its webhook. Fluxer accepts Discord's webhook format, so Grafana's Discord
+# contact point is used
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaNotificationTemplate
+metadata:
+  name: fluxer
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  name: fluxer
+  template: {{ .Files.Get "alerting/fluxer.tmpl" | toJson }}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaContactPoint
+metadata:
+  name: fluxer
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  name: Fluxer
+  receivers:
+    - type: discord
+      settings:
+        title: '{{ "{{" }} template "fluxer.title" . {{ "}}" }}'
+        message: '{{ "{{" }} template "fluxer.message" . {{ "}}" }}'
+        use_discord_username: false
+      valuesFrom:
+        - targetPath: url
+          valueFrom:
+            secretKeyRef:
+              name: grafana-fluxer
+              key: WEBHOOK_URL
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaNotificationPolicy
+metadata:
+  name: default
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  route:
+    receiver: Fluxer
+    group_by:
+      - grafana_folder
+      - alertname
+    group_wait: 30s
+    group_interval: 5m
+    # Reminders while something stays broken
+    repeat_interval: 4h

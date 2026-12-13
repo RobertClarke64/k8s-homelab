@@ -1,0 +1,7 @@
+{{ define "fluxer.title" }}{{ if eq .Status "firing" }}🔴 Firing{{ else }}✅ Resolved{{ end }}: {{ .CommonLabels.alertname }}{{ end }}
+
+{{ define "fluxer.message" }}{{ range .Alerts }}{{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} **{{ or .Annotations.summary .Labels.alertname }}**
+{{ with .Annotations.description }}{{ . }}
+{{ end }}{{ with .DashboardURL }}[Open the dashboard]({{ . }})
+{{ end }}
+{{ end }}{{ end }}
