@@ -62,7 +62,7 @@
     "annotations": {
       "summary": "{{ $labels.probe }} is down",
       "description": "Every probe of {{ $labels.probe }} has failed for 5 minutes: a timeout, a connection or TLS error, or a server error.",
-      "__dashboardUid__": "services-uptime"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/services-uptime"
     }
   },
   {
@@ -128,7 +128,7 @@
     "annotations": {
       "summary": "A TLS certificate expires in {{ printf \"%.0f\" $values.A.Value }} days",
       "description": "cert-manager normally renews 30 days ahead, so a certificate this close to expiry means renewal is failing.",
-      "__dashboardUid__": "services-uptime"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/services-uptime"
     }
   }
 ]

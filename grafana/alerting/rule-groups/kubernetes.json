@@ -62,7 +62,7 @@
     "annotations": {
       "summary": "{{ $labels.node }} is not ready",
       "description": "The kubelet on {{ $labels.node }} isn't reporting Ready, so its pods may be stopping or unreachable.",
-      "__dashboardUid__": "k8s-nodes-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/k8s-nodes-clickhouse"
     }
   },
   {
@@ -128,7 +128,7 @@
     "annotations": {
       "summary": "{{ $labels.mountpoint }} on {{ $labels.node }} is {{ humanizePercentage $values.A.Value }} full",
       "description": "Free some space or grow the disk before it fills.",
-      "__dashboardUid__": "k8s-nodes-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/k8s-nodes-clickhouse"
     }
   },
   {
@@ -194,7 +194,7 @@
     "annotations": {
       "summary": "{{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} is crash looping",
       "description": "The container keeps exiting and Kubernetes is backing off restarting it. Its logs on the Logs dashboard should say why.",
-      "__dashboardUid__": "k8s-workloads-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/k8s-workloads-clickhouse"
     }
   },
   {
@@ -260,7 +260,7 @@
     "annotations": {
       "summary": "{{ $labels.namespace }}/{{ $labels.pod }} is {{ $labels.phase }}",
       "description": "Pending usually means it can't be scheduled, often for lack of memory requests; Failed means it exited and won't be restarted.",
-      "__dashboardUid__": "k8s-workloads-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/k8s-workloads-clickhouse"
     }
   },
   {
@@ -326,7 +326,7 @@
     "annotations": {
       "summary": "Argo CD app {{ $labels.app }} is {{ $labels.health }}",
       "description": "One or more of its resources is degraded or missing.",
-      "__dashboardUid__": "k8s-changes-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/k8s-changes-clickhouse"
     }
   },
   {
@@ -392,7 +392,7 @@
     "annotations": {
       "summary": "Argo CD app {{ $labels.app }} is {{ $labels.sync }}",
       "description": "The cluster doesn't match git and automatic sync hasn't fixed it, often because a sync is failing.",
-      "__dashboardUid__": "k8s-changes-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/k8s-changes-clickhouse"
     }
   },
   {
@@ -458,7 +458,7 @@
     "annotations": {
       "summary": "No metrics have reached ClickHouse for 5 minutes",
       "description": "Alloy, the OTel collector or ClickHouse has stopped, so the other alerts can't see anything either.",
-      "__dashboardUid__": "observability-health-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/observability-health-clickhouse"
     }
   }
 ]

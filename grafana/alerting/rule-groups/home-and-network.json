@@ -62,7 +62,7 @@
     "annotations": {
       "summary": "The Dream Router's memory is {{ humanizePercentage $values.A.Value }} used",
       "description": "Sustained high memory on the router has crashed it before. Check the memory chart for a steady climb.",
-      "__dashboardUid__": "unifi-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/unifi-clickhouse"
     }
   },
   {
@@ -128,7 +128,7 @@
     "annotations": {
       "summary": "Home Assistant's last successful backup was {{ printf \"%.0f\" $values.A.Value }} days ago",
       "description": "Automatic backups run daily, so recent attempts are failing. Home Assistant's backup settings show the error.",
-      "__dashboardUid__": "ha-health-clickhouse"
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/ha-health-clickhouse"
     }
   }
 ]
