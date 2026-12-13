@@ -8,7 +8,8 @@ metadata:
     kubernetes.io/service-name: {{ $service.name }}
 addressType: IPv4
 ports:
-  - port: {{ $service.port }}
+  - name: http
+    port: {{ $service.port }}
 endpoints:
   - addresses:
       - {{ default $.Values.proxy.ipAddress $service.ipAddress }}
