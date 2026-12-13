@@ -25,3 +25,33 @@ spec:
         - https://home.robertclarke.co.uk
     secureJsonData:
       bearerToken: ${HOME_ASSISTANT_TOKEN}
+---
+# Tautulli's API for Plex activity, reached in-cluster through the zimaboard chart's proxy service
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: tautulli
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  uid: tautulli
+  valuesFrom:
+    - targetPath: secureJsonData.apiKeyValue
+      valueFrom:
+        secretKeyRef:
+          name: grafana-tautulli
+          key: TAUTULLI_API_KEY
+  datasource:
+    name: tautulli
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    jsonData:
+      # Tautulli takes the key as ?apikey=
+      auth_method: apiKey
+      apiKeyKey: apikey
+      apiKeyType: query
+      allowedHosts:
+        - http://tautulli.zimaboard.svc:8181
+    secureJsonData:
+      apiKeyValue: ${TAUTULLI_API_KEY}
