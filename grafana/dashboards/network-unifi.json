@@ -1,0 +1,1515 @@
+{
+  "uid": "unifi-clickhouse",
+  "title": "Network / UniFi",
+  "description": "Dream Router health, internet connection, Wi-Fi and clients from unpoller, stored in ClickHouse",
+  "tags": [
+    "network",
+    "unifi",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Dream Router",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Memory",
+      "description": "The Dream Router's memory use. unpoller once leaked memory inside UniFi OS consoles; a climb over days here would be the first sign",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_memory_utilization_ratio' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.75
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "CPU",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_cpu_utilization_ratio' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Temperature",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT max(v) FROM (SELECT argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_temperature_celsius' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes['temp_area'])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Uptime",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_uptime_seconds' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 86400
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Clients",
+      "description": "Wired and wireless clients connected now",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() FROM (SELECT Attributes['mac'] AS mac, argMax(Attributes['name'], TimeUnix) AS name, argMax(Attributes['wired'], TimeUnix) AS wired, argMax(Attributes['ap_name'], TimeUnix) AS ap, argMax(Attributes['essid'], TimeUnix) AS ssid, argMax(Attributes['radio'], TimeUnix) AS radio, argMax(Attributes['radio_proto'], TimeUnix) AS proto, argMax(Attributes['network'], TimeUnix) AS network, argMax(Attributes['ip'], TimeUnix) AS ip, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_client_uptime_seconds') AS uptime, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_client_radio_signal_db') AS signal FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName IN ('unpoller_client_uptime_seconds', 'unpoller_client_radio_signal_db') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY mac)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Updates available",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_controller_update_available' AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "None"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Memory used",
+      "description": "Look for a steady climb that doesn't come back down",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['name'] AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_memory_used_bytes' AND 1 AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "min",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "CPU",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['name'] AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_cpu_utilization_ratio' AND 1 AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Internet",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Download now",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_wan_receive_rate_bytes' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime) * 8"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Upload now",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 14,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_wan_transmit_rate_bytes' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime) * 8"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Latency",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_wan_latency_seconds' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.03
+              },
+              {
+                "color": "red",
+                "value": 0.1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Availability",
+      "description": "As the router's WAN monitors measure it",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_wan_availability_percent' AND Attributes['name'] = 'Dream Router' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 99
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Speed test download",
+      "description": "The router's last speed test",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_speedtest_download' AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime) * 1000000"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Speed test upload",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 14,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_speedtest_upload' AND 1 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime) * 1000000"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Internet traffic",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(r) * 8 AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) / dateDiff('second', pt, t) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, if(MetricName LIKE '%receive%', 'download', 'upload') AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName IN ('unpoller_device_wan_receive_bytes_total', 'unpoller_device_wan_transmit_bytes_total') AND $__timeFilter(TimeUnix) AND ServiceName = 'unpoller' GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Latency by monitor",
+      "description": "The router's WAN monitors: pings and DNS lookups to fixed targets",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, concat(Attributes['monitor_type'], ' ', Attributes['target']) AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_wan_monitor_latency_average_seconds' AND 1 AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Speed tests",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1h",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, value * 1000000 AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, 'download' AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_speedtest_download' AND 1 AND $__timeFilter(TimeUnix) GROUP BY t, g UNION ALL SELECT $__timeInterval(TimeUnix) AS t, 'upload' AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_speedtest_upload' AND 1 AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "min",
+            "mean"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Packets dropped",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(r) AS value FROM (SELECT t, g, m, sum(r) AS r FROM (SELECT t, g, m, if(v >= pv, v - pv, v) / dateDiff('second', pt, t) AS r, pt FROM (SELECT t, g, m, v, lagInFrame(v) OVER w AS pv, lagInFrame(t) OVER w AS pt FROM (SELECT $__timeInterval(TimeUnix) AS t, if(MetricName LIKE '%receive%', 'received', 'sent') AS g, MetricName AS m, cityHash64(MetricName, Attributes) AS s, max(Value) AS v FROM default.otel_metrics_gauge WHERE MetricName IN ('unpoller_device_wan_receive_dropped_total', 'unpoller_device_wan_transmit_dropped_total') AND $__timeFilter(TimeUnix) AND ServiceName = 'unpoller' GROUP BY t, g, m, s) WINDOW w AS (PARTITION BY s ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW))) WHERE pt > toDateTime(0) GROUP BY t, g, m) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "Wi-Fi",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Clients by access point",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, count(DISTINCT mac) AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, if(Attributes['wired'] = 'true', 'wired', Attributes['ap_name']) AS g, Attributes['mac'] AS mac FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_client_uptime_seconds' AND $__timeFilter(TimeUnix)) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Channel utilisation",
+      "description": "Share of airtime in use on each radio's channel, by any device nearby",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, concat(Attributes['name'], ' ', multiIf(Attributes['radio'] = 'ng', '2.4 GHz', Attributes['radio'] = 'na', '5 GHz', Attributes['radio'] = '6e', '6 GHz', Attributes['radio'])) AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_device_radio_channel_utilization_total_ratio' AND 1 AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Weakest signals",
+      "description": "The six wireless clients with the weakest signal now. Below about -70 dB connections get slow or drop",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, value FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['name'] AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName = 'unpoller_client_radio_signal_db' AND 1 AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t) WHERE g IN (SELECT name FROM (SELECT Attributes['mac'] AS mac, argMax(Attributes['name'], TimeUnix) AS name, argMax(Attributes['wired'], TimeUnix) AS wired, argMax(Attributes['ap_name'], TimeUnix) AS ap, argMax(Attributes['essid'], TimeUnix) AS ssid, argMax(Attributes['radio'], TimeUnix) AS radio, argMax(Attributes['radio_proto'], TimeUnix) AS proto, argMax(Attributes['network'], TimeUnix) AS network, argMax(Attributes['ip'], TimeUnix) AS ip, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_client_uptime_seconds') AS uptime, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_client_radio_signal_db') AS signal FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName IN ('unpoller_client_uptime_seconds', 'unpoller_client_radio_signal_db') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY mac) WHERE wired = 'false' ORDER BY signal LIMIT 6) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dB",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "table",
+      "title": "Clients",
+      "description": "Downloaded and uploaded are from the client's point of view, over the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT c.name AS name, if(c.wired = 'true', 'wired', c.ap) AS connection, c.ssid AS ssid, if(c.wired = 'true', '', multiIf(radio = 'ng', '2.4 GHz', radio = 'na', '5 GHz', radio = '6e', '6 GHz', radio)) AS band, c.signal AS signal, c.network AS network, c.ip AS ip, c.uptime AS uptime, t.down AS downloaded, t.up AS uploaded FROM (SELECT Attributes['mac'] AS mac, argMax(Attributes['name'], TimeUnix) AS name, argMax(Attributes['wired'], TimeUnix) AS wired, argMax(Attributes['ap_name'], TimeUnix) AS ap, argMax(Attributes['essid'], TimeUnix) AS ssid, argMax(Attributes['radio'], TimeUnix) AS radio, argMax(Attributes['radio_proto'], TimeUnix) AS proto, argMax(Attributes['network'], TimeUnix) AS network, argMax(Attributes['ip'], TimeUnix) AS ip, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_client_uptime_seconds') AS uptime, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_client_radio_signal_db') AS signal FROM default.otel_metrics_gauge WHERE ServiceName = 'unpoller' AND MetricName IN ('unpoller_client_uptime_seconds', 'unpoller_client_radio_signal_db') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY mac) AS c LEFT JOIN (SELECT aa['mac'] AS mac, sumIf(d, mm = 'unpoller_client_transmit_bytes_total') AS down, sumIf(d, mm = 'unpoller_client_receive_bytes_total') AS up FROM (SELECT mm, aa, if(v >= pv, v - pv, v) AS d FROM (SELECT MetricName AS mm, Attributes AS aa, Value AS v, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE MetricName IN ('unpoller_client_transmit_bytes_total', 'unpoller_client_receive_bytes_total') AND $__timeFilter(TimeUnix) AND ServiceName = 'unpoller' WINDOW w AS (PARTITION BY cityHash64(MetricName, Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0)) GROUP BY mac) AS t USING (mac) ORDER BY downloaded DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "signal"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dB"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": -75
+                    },
+                    {
+                      "color": "green",
+                      "value": -67
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "uptime"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "downloaded"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "uploaded"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    }
+  ]
+}

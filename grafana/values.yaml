@@ -147,6 +147,9 @@ dashboards:
   media-plex:
     folder: Media
     file: dashboards/media-plex.json
+  network-unifi:
+    folder: Network
+    file: dashboards/network-unifi.json
   certificates:
     folder: Infrastructure
     file: dashboards/certificates.json
