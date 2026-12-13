@@ -141,6 +141,9 @@ dashboards:
   apps-geopulse:
     folder: Self-Hosted Apps
     file: dashboards/apps-geopulse.json
+  media-arr-stack:
+    folder: Media
+    file: dashboards/media-arr-stack.json
   certificates:
     folder: Infrastructure
     file: dashboards/certificates.json

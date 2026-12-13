@@ -1,0 +1,1286 @@
+{
+  "uid": "arr-stack-clickhouse",
+  "title": "Media / Arr stack",
+  "description": "Sonarr, Radarr, Lidarr and Prowlarr health, libraries, missing items and indexers from exportarr, stored in ClickHouse",
+  "tags": [
+    "media",
+    "arr",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Apps up",
+      "description": "Sonarr, Radarr, Lidarr and Prowlarr answering exportarr",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(v = 1) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND match(MetricName, '_system_status$') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 4
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Health warnings",
+      "description": "Issues the apps report on their System > Status pages",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(v = 1) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND match(MetricName, '_system_health_issues$') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "In queue",
+      "description": "Downloads queued in Sonarr, Radarr and Lidarr. exportarr reports nothing for an empty queue, so that shows as 0",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND match(MetricName, '^(sonarr|radarr|lidarr)_queue_total$') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Free space",
+      "description": "On the media root folders, which share the NAS array",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT min(v) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND match(MetricName, '_rootfolder_freespace_bytes$') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1099511627776
+              },
+              {
+                "color": "green",
+                "value": 2199023255552
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Episodes missing",
+      "description": "Monitored episodes that have aired but aren't downloaded",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'sonarr_episode_missing_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Movies missing",
+      "description": "Monitored movies that are available but aren't downloaded",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'radarr_movie_missing_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Health issues",
+      "description": "From each app's System > Status page",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT app, l['type'] AS type, l['source'] AS check, l['message'] AS message FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND match(MetricName, '_system_health_issues$') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l) WHERE v = 1 ORDER BY app, type"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          },
+          "noValue": "No issues"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Library",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "TV series",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'sonarr_series_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Episodes downloaded",
+      "description": "Of all episodes in Sonarr, including unmonitored and unaired ones",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'sonarr_episode_downloaded_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)) / nullIf((SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'sonarr_episode_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)), 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Movies downloaded",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'radarr_movie_downloaded_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)) / nullIf((SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'radarr_movie_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)), 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Artists",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'lidarr_artists_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Songs downloaded",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'lidarr_songs_downloaded_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)) / nullIf((SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'lidarr_songs_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)), 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Albums missing",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 12,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT coalesce(sum(v), 0) FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'lidarr_albums_missing_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Library size",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1h",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(v) AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, multiIf(MetricName LIKE 'sonarr%', 'TV', MetricName LIKE 'radarr%', 'Movies', 'Music') AS g, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName IN ('sonarr_series_filesize_bytes', 'radarr_movie_filesize_total', 'lidarr_artists_filesize_bytes') AND $__timeFilter(TimeUnix) GROUP BY t, g, l) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Missing",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1h",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(v) AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, multiIf(MetricName LIKE 'sonarr%', 'Episodes', MetricName LIKE 'radarr%', 'Movies', 'Albums') AS g, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName IN ('sonarr_episode_missing_total', 'radarr_movie_missing_total', 'lidarr_albums_missing_total') AND $__timeFilter(TimeUnix) GROUP BY t, g, l) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Queue",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(v) AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, multiIf(MetricName LIKE 'sonarr%', 'Sonarr', MetricName LIKE 'radarr%', 'Radarr', 'Lidarr') AS g, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName IN ('sonarr_queue_total', 'radarr_queue_total', 'lidarr_queue_total') AND $__timeFilter(TimeUnix) GROUP BY t, g, l) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Movies by quality",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT l['quality'] AS quality, v AS movies FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'radarr_movie_quality_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l) WHERE v > 0 ORDER BY movies DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "movies"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Top music genres",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT l['genre'] AS genre, v AS artists FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName = 'lidarr_artists_genres_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l) ORDER BY artists DESC LIMIT 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "artists"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "Indexers",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Prowlarr indexers",
+      "description": "Queries and grabs in the time range. Response time is Prowlarr's average for the indexer. Indexers with no activity since exportarr started aren't listed yet",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 14,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT i.indexer AS indexer, if(i.unavailable = 1, 'unavailable', 'ok') AS status, i.response_ms AS response, c.queries AS queries, c.failed AS failed_queries, c.grabs AS grabs FROM (SELECT l['indexer'] AS indexer, maxIf(v, m = 'prowlarr_indexer_unavailable') AS unavailable, if(countIf(m = 'prowlarr_indexer_average_response_time_ms') = 0, NULL, anyIf(v, m = 'prowlarr_indexer_average_response_time_ms')) AS response_ms FROM (SELECT splitByChar('_', MetricName)[1] AS app, MetricName AS m, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND match(MetricName, '^prowlarr_indexer_') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY app, m, l) WHERE l['indexer'] != '' GROUP BY indexer) AS i LEFT JOIN (SELECT aa['indexer'] AS indexer, sumIf(d, mm = 'prowlarr_indexer_queries_total') AS queries, sumIf(d, mm = 'prowlarr_indexer_failed_queries_total') AS failed, sumIf(d, mm = 'prowlarr_indexer_grabs_total') AS grabs FROM (SELECT mm, aa, if(v >= pv, v - pv, v) AS d FROM (SELECT MetricName AS mm, Attributes AS aa, Value AS v, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE match(MetricName, '^prowlarr_indexer_(queries|grabs|failed_queries|failed_grabs)_total$') AND $__timeFilter(TimeUnix) AND ServiceName = 'exportarr' WINDOW w AS (PARTITION BY cityHash64(MetricName, Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0)) GROUP BY indexer) AS c USING (indexer) ORDER BY indexer"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "response"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "unavailable": {
+                        "color": "red"
+                      },
+                      "ok": {
+                        "color": "green"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Indexer response time",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 33,
+        "w": 10,
+        "h": 8
+      },
+      "interval": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, sum(v) AS value FROM (SELECT $__timeInterval(TimeUnix) AS t, Attributes['indexer'] AS g, mapFilter((k, v) -> k NOT IN ('pod', 'instance', 'container', 'endpoint', 'service', 'namespace', 'job', 'cluster', 'url'), Attributes) AS l, max(Value) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'exportarr' AND MetricName IN ('prowlarr_indexer_average_response_time_ms') AND $__timeFilter(TimeUnix) GROUP BY t, g, l) GROUP BY t, g ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
