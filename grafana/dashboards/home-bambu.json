@@ -879,7 +879,7 @@
       "gridPos": {
         "x": 0,
         "y": 10,
-        "w": 14,
+        "w": 11,
         "h": 13
       },
       "datasource": {
@@ -940,9 +940,9 @@
       "title": "Current print",
       "description": "Preview of the plate being printed, or the last one",
       "gridPos": {
-        "x": 14,
+        "x": 11,
         "y": 10,
-        "w": 10,
+        "w": 13,
         "h": 13
       },
       "datasource": {
