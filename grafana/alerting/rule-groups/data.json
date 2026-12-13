@@ -1,0 +1,266 @@
+[
+  {
+    "uid": "disk-failing",
+    "title": "Disk failing",
+    "condition": "B",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "afxo36lbtygaof",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "afxo36lbtygaof"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT Attributes['device'] AS device, argMax(Value, TimeUnix) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'smartctl_device_smart_status' AND TimeUnix > now() - INTERVAL 15 MINUTE GROUP BY device",
+          "intervalMs": 60000,
+          "maxDataPoints": 43200
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": {
+          "from": 0,
+          "to": 0
+        },
+        "model": {
+          "refId": "B",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "A",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "lt",
+                "params": [
+                  1
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Alerting",
+    "labels": {
+      "severity": "critical"
+    },
+    "annotations": {
+      "summary": "Disk {{ $labels.device }} on the Zimaboard is failing its SMART health check",
+      "description": "The drive itself is predicting failure. Make sure its data is backed up and plan to replace it.",
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/zimaboard-clickhouse"
+    }
+  },
+  {
+    "uid": "disk-hot",
+    "title": "Disk hot",
+    "condition": "B",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "afxo36lbtygaof",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "afxo36lbtygaof"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT Attributes['device'] AS device, argMax(Value, TimeUnix) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'smartctl_device_temperature' AND Attributes['temperature_type'] IN ('', 'current') AND TimeUnix > now() - INTERVAL 15 MINUTE GROUP BY device",
+          "intervalMs": 60000,
+          "maxDataPoints": 43200
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": {
+          "from": 0,
+          "to": 0
+        },
+        "model": {
+          "refId": "B",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "A",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  50
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "30m",
+    "noDataState": "OK",
+    "execErrState": "Alerting",
+    "labels": {
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Disk {{ $labels.device }} on the Zimaboard is at {{ printf \"%.0f\" $values.A.Value }}°C",
+      "description": "Hard drives wear faster above about 50°C. Check the Zimaboard's airflow.",
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/zimaboard-clickhouse"
+    }
+  },
+  {
+    "uid": "postgres-down",
+    "title": "Postgres down",
+    "condition": "B",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "afxo36lbtygaof",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "afxo36lbtygaof"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT Attributes['namespace'] AS namespace, if(max(TimeUnix) < now() - INTERVAL 5 MINUTE, 0, argMax(Value, TimeUnix)) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND TimeUnix > now() - INTERVAL 1 DAY GROUP BY namespace",
+          "intervalMs": 60000,
+          "maxDataPoints": 43200
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": {
+          "from": 0,
+          "to": 0
+        },
+        "model": {
+          "refId": "B",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "A",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "lt",
+                "params": [
+                  1
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "5m",
+    "noDataState": "OK",
+    "execErrState": "Alerting",
+    "labels": {
+      "severity": "critical"
+    },
+    "annotations": {
+      "summary": "Postgres in {{ $labels.namespace }} is down",
+      "description": "CloudNativePG's exporter can't reach the database, or has stopped reporting, so its app is probably failing too.",
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/postgres-clickhouse"
+    }
+  },
+  {
+    "uid": "postgres-archiving-failing",
+    "title": "Postgres backups failing",
+    "condition": "B",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "afxo36lbtygaof",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "afxo36lbtygaof"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT Attributes['namespace'] AS namespace, Attributes['pod'] AS pod, toFloat64(argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') >= 0 AND argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') < argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival')) AS value FROM default.otel_metrics_gauge WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND TimeUnix > now() - INTERVAL 5 MINUTE GROUP BY namespace, pod HAVING value > 0",
+          "intervalMs": 60000,
+          "maxDataPoints": 43200
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": {
+          "from": 0,
+          "to": 0
+        },
+        "model": {
+          "refId": "B",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "A",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "15m",
+    "noDataState": "OK",
+    "execErrState": "Alerting",
+    "labels": {
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "WAL archiving is failing for {{ $labels.namespace }}",
+      "description": "Its most recent archive attempt failed after the last success, so point-in-time backups for {{ $labels.pod }} are falling behind.",
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/postgres-clickhouse"
+    }
+  }
+]
