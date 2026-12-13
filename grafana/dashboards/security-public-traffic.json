@@ -611,7 +611,7 @@
         "reduceOptions": {
           "values": true,
           "calcs": [],
-          "fields": "/^requests$/"
+          "fields": ""
         },
         "sizing": "auto"
       },

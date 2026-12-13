@@ -471,7 +471,7 @@
         "reduceOptions": {
           "values": true,
           "calcs": [],
-          "fields": "/^images$/"
+          "fields": ""
         },
         "namePlacement": "left",
         "sizing": "auto"
