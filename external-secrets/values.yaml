@@ -1,0 +1,6 @@
+external-secrets:
+  serviceMonitor:
+    enabled: true
+    renderMode: alwaysRender
+    interval: 60s
+    scrapeTimeout: 30s
