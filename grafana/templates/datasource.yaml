@@ -55,3 +55,21 @@ spec:
         - http://tautulli.zimaboard.svc:8181
     secureJsonData:
       apiKeyValue: ${TAUTULLI_API_KEY}
+---
+# Open-Meteo's free weather API, which needs no key
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: open-meteo
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  uid: open-meteo
+  datasource:
+    name: open-meteo
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    jsonData:
+      allowedHosts:
+        - https://api.open-meteo.com
