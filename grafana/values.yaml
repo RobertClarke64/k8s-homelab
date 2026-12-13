@@ -96,6 +96,9 @@ dashboards:
   k8s-api-server:
     folder: Kubernetes
     file: dashboards/kubernetes-api-server.json
+  k8s-right-sizing:
+    folder: Kubernetes
+    file: dashboards/kubernetes-right-sizing.json
   observability-health:
     folder: Observability
     file: dashboards/observability-health.json
@@ -126,6 +129,12 @@ dashboards:
   home-assistant-health:
     folder: Home
     file: dashboards/home-assistant-health.json
+  home-rooms:
+    folder: Home
+    file: dashboards/home-rooms.json
+  home-appliances:
+    folder: Home
+    file: dashboards/home-appliances.json
   apps-immich:
     folder: Self-Hosted Apps
     file: dashboards/apps-immich.json

@@ -1,7 +1,7 @@
 {
   "uid": "ha-health-clickhouse",
   "title": "Home / Home Assistant health",
-  "description": "Backups, updates, entity availability, appliance alerts and device batteries from Home Assistant, stored in ClickHouse",
+  "description": "Backups, updates, entity availability and device batteries from Home Assistant, stored in ClickHouse",
   "tags": [
     "home-assistant",
     "clickhouse"
@@ -697,7 +697,7 @@
     {
       "id": 15,
       "type": "row",
-      "title": "Appliances",
+      "title": "Device batteries",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -710,208 +710,6 @@
     {
       "id": 16,
       "type": "stat",
-      "title": "Dishwasher remaining",
-      "description": "",
-      "datasource": {
-        "type": "grafana-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 32,
-        "w": 6,
-        "h": 4
-      },
-      "interval": "1m",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "editorType": "sql",
-          "format": 1,
-          "queryType": "table",
-          "rawSql": "SELECT argMax(Value, TimeUnix) * 60 FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_duration_min' AND Attributes['entity'] = 'sensor.dishwasher_remaining_time' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 17,
-      "type": "stat",
-      "title": "Washing machine progress",
-      "description": "",
-      "datasource": {
-        "type": "grafana-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 32,
-        "w": 6,
-        "h": 4
-      },
-      "interval": "1m",
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "editorType": "sql",
-          "format": 1,
-          "queryType": "table",
-          "rawSql": "SELECT argMax(Value, TimeUnix) / 100 FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_sensor_unit_percent' AND Attributes['entity'] = 'sensor.kitchen_washing_machine_progress' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 18,
-      "type": "table",
-      "title": "Appliance alerts",
-      "description": "",
-      "datasource": {
-        "type": "grafana-clickhouse-datasource",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 32,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "editorType": "sql",
-          "format": 1,
-          "queryType": "table",
-          "rawSql": "SELECT any(Attributes['friendly_name']) AS alert, argMax(Value, TimeUnix) AS active FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_binary_sensor_state' AND Attributes['entity'] IN ('binary_sensor.dishwasher_no_salt', 'binary_sensor.dishwasher_no_rinse_aid', 'binary_sensor.dishwasher_check_the_filter', 'binary_sensor.dishwasher_no_water', 'binary_sensor.dishwasher_call_service', 'binary_sensor.dishwasher_door_is_open', 'binary_sensor.refrigerator_fridge_door', 'binary_sensor.refrigerator_freezer_door') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes['entity'] ORDER BY active DESC, alert"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "filterable": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "active"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background"
-                }
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "1": {
-                        "text": "yes",
-                        "color": "orange"
-                      },
-                      "0": {
-                        "text": "no",
-                        "color": "transparent"
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "sortBy": []
-      }
-    },
-    {
-      "id": 19,
-      "type": "row",
-      "title": "Device batteries",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 40,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 20,
-      "type": "stat",
       "title": "Devices",
       "description": "",
       "datasource": {
@@ -920,7 +718,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 32,
         "w": 4,
         "h": 4
       },
@@ -967,7 +765,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 17,
       "type": "stat",
       "title": "Low (under 30%)",
       "description": "",
@@ -977,7 +775,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 36,
         "w": 4,
         "h": 4
       },
@@ -1028,7 +826,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 18,
       "type": "stat",
       "title": "Critical (under 10%)",
       "description": "",
@@ -1038,7 +836,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 40,
         "w": 4,
         "h": 4
       },
@@ -1089,7 +887,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 19,
       "type": "table",
       "title": "Battery levels",
       "description": "Lowest first",
@@ -1099,7 +897,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 41,
+        "y": 32,
         "w": 8,
         "h": 12
       },
@@ -1178,7 +976,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 20,
       "type": "timeseries",
       "title": "Battery history",
       "description": "",
@@ -1188,7 +986,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 41,
+        "y": 32,
         "w": 12,
         "h": 12
       },

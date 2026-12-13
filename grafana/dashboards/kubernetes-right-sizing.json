@@ -1,0 +1,1300 @@
+{
+  "uid": "k8s-rightsizing-clickhouse",
+  "title": "Kubernetes / Right-sizing",
+  "description": "Resource requests and limits against actual use, per container and per node, from kube-state-metrics, cAdvisor and node-exporter in ClickHouse",
+  "tags": [
+    "kubernetes",
+    "resources",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Cluster",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Memory requested",
+      "description": "Memory the scheduler has set aside for running pods, whether they use it or not",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(v) FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'memory' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Memory in use",
+      "description": "Working set of every container right now",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(v) FROM (SELECT argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND MetricName = 'container_memory_working_set_bytes' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes['namespace'], Attributes['pod'], Attributes['container'])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Memory reclaimable",
+      "description": "Requests above 125% of each container's peak in the time range, summed over replicas. Judge over a range that includes busy periods",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(reclaimable) FROM (SELECT u.ns AS namespace, u.workload AS workload, u.container AS container, s.req AS request, u.avg AS average, u.p95 AS p95, u.peak AS peak, u.peak / s.req AS peak_share, greatest(s.req - u.peak * 1.25, 0) * s.replicas AS reclaimable FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, avg(v) AS avg, quantile(0.95)(v) AS p95, max(v) AS peak FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND 1 AND MetricName = 'container_memory_working_set_bytes' AND $__timeFilter(TimeUnix)) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod) GROUP BY ns, workload, container) AS u INNER JOIN (SELECT ns, workload, container, max(v) AS req, uniqExact(pod) AS replicas FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'memory' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) GROUP BY ns, workload, container) AS s ON s.ns = u.ns AND s.workload = u.workload AND s.container = u.container WHERE s.req > 0 ORDER BY reclaimable DESC)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1073741824
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Memory used without a request",
+      "description": "Peak use of running containers that set no memory request. The scheduler doesn't account for this memory at all",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(peak) FROM (SELECT u.ns AS namespace, u.workload AS workload, u.container AS container, u.avg AS average, u.p95 AS p95, u.peak AS peak FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, avg(v) AS avg, quantile(0.95)(v) AS p95, max(v) AS peak FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND 1 AND MetricName = 'container_memory_working_set_bytes' AND $__timeFilter(TimeUnix)) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod) GROUP BY ns, workload, container) AS u WHERE (u.ns, u.workload, u.container) IN (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND MetricName = 'container_memory_working_set_bytes' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) AND (u.ns, u.workload, u.container) NOT IN (SELECT ns, workload, container FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'memory' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) WHERE v > 0) ORDER BY peak DESC)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1073741824
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "CPU requested",
+      "description": "Cores",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(v) FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'cpu' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "CPU reclaimable",
+      "description": "Cores requested above 125% of each container's peak in the time range, summed over replicas",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(reclaimable) FROM (SELECT u.ns AS namespace, u.workload AS workload, u.container AS container, s.req AS request, u.avg AS average, u.p95 AS p95, u.peak AS peak, u.peak / s.req AS peak_share, greatest(s.req - u.peak * 1.25, 0) * s.replicas AS reclaimable FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, avg(r) AS avg, quantile(0.95)(r) AS p95, max(r) AS peak FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, if(Value >= pv, Value - pv, Value) / dateDiff('second', pt, TimeUnix) AS r FROM (SELECT Attributes, TimeUnix, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND 1 AND MetricName = 'container_cpu_usage_seconds_total' AND $__timeFilter(TimeUnix) WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND TimeUnix > pt) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod) GROUP BY ns, workload, container) AS u INNER JOIN (SELECT ns, workload, container, max(v) AS req, uniqExact(pod) AS replicas FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'cpu' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) GROUP BY ns, workload, container) AS s ON s.ns = u.ns AND s.workload = u.workload AND s.container = u.container WHERE s.req > 0 ORDER BY reclaimable DESC)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Nodes",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Nodes",
+      "description": "Shares of each node's allocatable memory and CPU. The scheduler places pods by requests; limits over 100% mean the node is overcommitted if pods use their limits",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT a.node AS node, a.mem AS memory, r.mem / a.mem AS memory_requested, l.mem / a.mem AS memory_limits, u.mem / a.mem AS memory_used, a.cpu AS cores, r.cpu / a.cpu AS cpu_requested, l.cpu / a.cpu AS cpu_limits, u.cpu / a.cpu AS cpu_used FROM (SELECT Attributes['node'] AS node, argMaxIf(Value, TimeUnix, Attributes['resource'] = 'memory') AS mem, argMaxIf(Value, TimeUnix, Attributes['resource'] = 'cpu') AS cpu FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_node_status_allocatable' AND Attributes['resource'] IN ('memory', 'cpu') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY node) AS a LEFT JOIN (SELECT node, sumIf(v, r = 'memory') AS mem, sumIf(v, r = 'cpu') AS cpu FROM (SELECT node, 'memory' AS r, v FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'memory' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) UNION ALL SELECT node, 'cpu' AS r, v FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'cpu' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod))) GROUP BY node) AS r USING (node) LEFT JOIN (SELECT node, sumIf(v, r = 'memory') AS mem, sumIf(v, r = 'cpu') AS cpu FROM (SELECT node, 'memory' AS r, v FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_limits' AND Attributes['resource'] = 'memory' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) UNION ALL SELECT node, 'cpu' AS r, v FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_limits' AND Attributes['resource'] = 'cpu' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod))) GROUP BY node) AS l USING (node) LEFT JOIN (SELECT m.node AS node, m.mem AS mem, c.cpu AS cpu FROM (SELECT Attributes['node'] AS node, argMaxIf(Value, TimeUnix, MetricName = 'node_memory_MemTotal_bytes') - argMaxIf(Value, TimeUnix, MetricName = 'node_memory_MemAvailable_bytes') AS mem FROM default.otel_metrics_gauge WHERE ServiceName = 'prometheus-node-exporter' AND Attributes['node'] != '' AND MetricName IN ('node_memory_MemTotal_bytes', 'node_memory_MemAvailable_bytes') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY node) AS m LEFT JOIN (SELECT node, sum(busy) AS cpu FROM (SELECT Attributes['node'] AS node, (max(Value) - min(Value)) / nullIf(dateDiff('second', min(TimeUnix), max(TimeUnix)), 0) AS busy FROM default.otel_metrics_gauge WHERE ServiceName = 'prometheus-node-exporter' AND Attributes['node'] != '' AND MetricName = 'node_cpu_seconds_total' AND Attributes['mode'] != 'idle' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY node, cityHash64(Attributes)) GROUP BY node) AS c USING (node)) AS u USING (node) ORDER BY node"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cores"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "memory_requested"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "memory_used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu_requested"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu_used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "memory_limits"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 1.0
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu_limits"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 1.0
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Memory",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Memory requests against use",
+      "description": "Per replica, over the time range. peak_share above 100% means the container uses more than it requests, so the scheduler underestimates it. reclaimable is the request above 125% of peak, summed over replicas",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 16,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT u.ns AS namespace, u.workload AS workload, u.container AS container, s.req AS request, u.avg AS average, u.p95 AS p95, u.peak AS peak, u.peak / s.req AS peak_share, greatest(s.req - u.peak * 1.25, 0) * s.replicas AS reclaimable FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, avg(v) AS avg, quantile(0.95)(v) AS p95, max(v) AS peak FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND 1 AND MetricName = 'container_memory_working_set_bytes' AND $__timeFilter(TimeUnix)) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod) GROUP BY ns, workload, container) AS u INNER JOIN (SELECT ns, workload, container, max(v) AS req, uniqExact(pod) AS replicas FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'memory' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) GROUP BY ns, workload, container) AS s ON s.ns = u.ns AND s.workload = u.workload AND s.container = u.container WHERE s.req > 0 ORDER BY reclaimable DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "request"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "reclaimable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak_share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 1.0
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Memory: no request set",
+      "description": "Running containers without a request. They're scheduled as if they need nothing",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 12,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT u.ns AS namespace, u.workload AS workload, u.container AS container, u.avg AS average, u.p95 AS p95, u.peak AS peak FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, avg(v) AS avg, quantile(0.95)(v) AS p95, max(v) AS peak FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND 1 AND MetricName = 'container_memory_working_set_bytes' AND $__timeFilter(TimeUnix)) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod) GROUP BY ns, workload, container) AS u WHERE (u.ns, u.workload, u.container) IN (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND MetricName = 'container_memory_working_set_bytes' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) AND (u.ns, u.workload, u.container) NOT IN (SELECT ns, workload, container FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'memory' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) WHERE v > 0) ORDER BY peak DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "CPU",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "CPU requests against use",
+      "description": "Per replica, over the time range. peak_share above 100% means the container uses more than it requests, so the scheduler underestimates it. reclaimable is the request above 125% of peak, summed over replicas. CPU in cores",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 16,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT u.ns AS namespace, u.workload AS workload, u.container AS container, s.req AS request, u.avg AS average, u.p95 AS p95, u.peak AS peak, u.peak / s.req AS peak_share, greatest(s.req - u.peak * 1.25, 0) * s.replicas AS reclaimable FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, avg(r) AS avg, quantile(0.95)(r) AS p95, max(r) AS peak FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, if(Value >= pv, Value - pv, Value) / dateDiff('second', pt, TimeUnix) AS r FROM (SELECT Attributes, TimeUnix, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND 1 AND MetricName = 'container_cpu_usage_seconds_total' AND $__timeFilter(TimeUnix) WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND TimeUnix > pt) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod) GROUP BY ns, workload, container) AS u INNER JOIN (SELECT ns, workload, container, max(v) AS req, uniqExact(pod) AS replicas FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'cpu' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) GROUP BY ns, workload, container) AS s ON s.ns = u.ns AND s.workload = u.workload AND s.container = u.container WHERE s.req > 0 ORDER BY reclaimable DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "request"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "reclaimable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "request"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "reclaimable"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak_share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 1.0
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "CPU: no request set",
+      "description": "Running containers without a request. They're scheduled as if they need nothing",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 25,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT u.ns AS namespace, u.workload AS workload, u.container AS container, u.avg AS average, u.p95 AS p95, u.peak AS peak FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, avg(r) AS avg, quantile(0.95)(r) AS p95, max(r) AS peak FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, if(Value >= pv, Value - pv, Value) / dateDiff('second', pt, TimeUnix) AS r FROM (SELECT Attributes, TimeUnix, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND 1 AND MetricName = 'container_cpu_usage_seconds_total' AND $__timeFilter(TimeUnix) WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND TimeUnix > pt) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod) GROUP BY ns, workload, container) AS u WHERE (u.ns, u.workload, u.container) IN (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container FROM default.otel_metrics_gauge WHERE ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD') AND MetricName = 'container_cpu_usage_seconds_total' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, container) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) AND (u.ns, u.workload, u.container) NOT IN (SELECT ns, workload, container FROM (SELECT ns, if(o.owner = '', replaceRegexpOne(pod, '-([a-z0-9]*[0-9][a-z0-9]*-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$', ''), o.owner) AS workload, container, node, pod, v FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Attributes['node'] AS node, argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_container_resource_requests' AND Attributes['resource'] = 'cpu' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime AND (Attributes['namespace'], Attributes['pod']) IN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Running', 'Pending') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, pod, Attributes['phase'] HAVING argMax(Value, TimeUnix) = 1) GROUP BY ns, pod, container, node) AS c LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, any(multiIf(Attributes['owner_kind'] = 'ReplicaSet', replaceRegexpOne(Attributes['owner_name'], '-[a-z0-9]+$', ''), Attributes['owner_kind'] = 'Job', replaceRegexpOne(Attributes['owner_name'], '-[0-9]{8,}$', ''), Attributes['owner_kind'] = 'Node', replaceOne(Attributes['pod'], concat('-', Attributes['owner_name']), ''), Attributes['owner_name'] IN ('', '<none>'), Attributes['pod'], Attributes['owner_name'])) AS owner FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_owner' AND $__timeFilter(TimeUnix) GROUP BY ns, pod) AS o USING (ns, pod)) WHERE v > 0) ORDER BY peak DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "peak"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    }
+  ]
+}

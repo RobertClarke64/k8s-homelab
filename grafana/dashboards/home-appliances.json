@@ -1,0 +1,1255 @@
+{
+  "uid": "home-appliances-clickhouse",
+  "title": "Home / Appliances",
+  "description": "Washing machine and dishwasher runs, energy, water and alerts from Home Assistant, stored in ClickHouse",
+  "tags": [
+    "home-assistant",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Now",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Washing machine",
+      "description": "Progress through the current wash",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.kitchen_washing_machine_progress' AND MetricName = 'hass_sensor_unit_percent' AND Value > 0 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "Idle",
+                  "color": "text"
+                },
+                "-1": {
+                  "text": "Idle",
+                  "color": "text"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Dishwasher",
+      "description": "Time left on the current run",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT if(r < d, r * 60, -1) FROM (SELECT argMaxIf(Value, TimeUnix, Attributes['entity'] = 'sensor.dishwasher_remaining_time') AS r, argMaxIf(Value, TimeUnix, Attributes['entity'] = 'sensor.dishwasher_duration') AS d FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName = 'hass_sensor_duration_min' AND Value > 0 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "Idle",
+                  "color": "text"
+                },
+                "-1": {
+                  "text": "Idle",
+                  "color": "text"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Washes",
+      "description": "Washes started in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(start) FROM (SELECT t, g, running AND NOT lagInFrame(running, 1, 0) OVER (PARTITION BY g ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS start FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g)) WHERE g = 'Washing machine'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Dishwasher runs",
+      "description": "Dishwasher runs started in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(start) FROM (SELECT t, g, running AND NOT lagInFrame(running, 1, 0) OVER (PARTITION BY g ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS start FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g)) WHERE g = 'Dishwasher'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Rinse aid level",
+      "description": "The dishwasher's rinse aid dosing setting, as it reports it",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.dishwasher_rinse_aid_level' AND MetricName = 'hass_sensor_homewhiz__dishwasher_rinse_aid_level_None' AND Value > 0 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Active alerts",
+      "description": "Salt, rinse aid, water, filter and service warnings",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(v = 1) FROM (SELECT argMax(Value, TimeUnix) AS v FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_binary_sensor_state' AND Attributes['entity'] IN ('binary_sensor.dishwasher_no_salt', 'binary_sensor.dishwasher_no_rinse_aid', 'binary_sensor.dishwasher_check_the_filter', 'binary_sensor.dishwasher_no_water', 'binary_sensor.dishwasher_call_service') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes['entity'])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "state-timeline",
+      "title": "Running",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, g, toUInt8(running) AS value FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g) ORDER BY t"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.g}",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "running",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "",
+                  "color": "transparent"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Washing machine",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Energy",
+      "description": "Used in the time range, as the machine reports it in 0.1 kWh steps",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(greatest(Value - pv, 0)) AS v FROM (SELECT TimeUnix, Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv, lagInFrame(TimeUnix) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.washing_machine_energy' AND MetricName = 'hass_sensor_energy_kwh' AND Value > 0 AND $__timeFilter(TimeUnix)) WHERE pt > toDateTime(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Cost",
+      "description": "Energy in the time range at the current electricity unit rate",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 10,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT sum(greatest(Value - pv, 0)) AS v FROM (SELECT TimeUnix, Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv, lagInFrame(TimeUnix) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.washing_machine_energy' AND MetricName = 'hass_sensor_energy_kwh' AND Value > 0 AND $__timeFilter(TimeUnix)) WHERE pt > toDateTime(0)) * (SELECT argMax(Value, TimeUnix) FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.glow_ihd_smart_meter_electricity_import_unit_rate' AND MetricName = 'hass_sensor_monetary_gbp_per_kwh' AND Value > 0 AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Water",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 10,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT sum(greatest(Value - pv, 0)) AS v FROM (SELECT TimeUnix, Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv, lagInFrame(TimeUnix) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.washing_machine_water_consumption' AND MetricName = 'hass_sensor_water_l' AND Value > 0 AND $__timeFilter(TimeUnix)) WHERE pt > toDateTime(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "litre",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Energy per wash",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT sum(greatest(Value - pv, 0)) AS v FROM (SELECT TimeUnix, Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv, lagInFrame(TimeUnix) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.washing_machine_energy' AND MetricName = 'hass_sensor_energy_kwh' AND Value > 0 AND $__timeFilter(TimeUnix)) WHERE pt > toDateTime(0)) / nullIf((SELECT countIf(start) FROM (SELECT t, g, running AND NOT lagInFrame(running, 1, 0) OVER (PARTITION BY g ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS start FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g)) WHERE g = 'Washing machine'), 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Water per wash",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT sum(greatest(Value - pv, 0)) AS v FROM (SELECT TimeUnix, Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv, lagInFrame(TimeUnix) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.washing_machine_water_consumption' AND MetricName = 'hass_sensor_water_l' AND Value > 0 AND $__timeFilter(TimeUnix)) WHERE pt > toDateTime(0)) / nullIf((SELECT countIf(start) FROM (SELECT t, g, running AND NOT lagInFrame(running, 1, 0) OVER (PARTITION BY g ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS start FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g)) WHERE g = 'Washing machine'), 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "litre",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Time running",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 10,
+        "w": 4,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(running) / 60 FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g) WHERE g = 'Washing machine'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Energy per day",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, 'energy' AS g, v AS value FROM (SELECT toStartOfDay(TimeUnix, 'Europe/London') AS t, sum(greatest(Value - pv, 0)) AS v FROM (SELECT TimeUnix, Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv, lagInFrame(TimeUnix) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.washing_machine_energy' AND MetricName = 'hass_sensor_energy_kwh' AND Value > 0 AND $__timeFilter(TimeUnix)) WHERE pt > toDateTime(0) GROUP BY t ORDER BY t)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "mean"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Water per day",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "1d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "SELECT t, 'water' AS g, v AS value FROM (SELECT toStartOfDay(TimeUnix, 'Europe/London') AS t, sum(greatest(Value - pv, 0)) AS v FROM (SELECT TimeUnix, Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv, lagInFrame(TimeUnix) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'sensor.washing_machine_water_consumption' AND MetricName = 'hass_sensor_water_l' AND Value > 0 AND $__timeFilter(TimeUnix)) WHERE pt > toDateTime(0) GROUP BY t ORDER BY t)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "litre",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.g}",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "mean"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Dishwasher",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Time running",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(running) / 60 FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g) WHERE g = 'Dishwasher'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Average run",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 6,
+        "h": 4
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT countIf(running) / 60 FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g) WHERE g = 'Dishwasher') * 3600 / nullIf((SELECT countIf(start) FROM (SELECT t, g, running AND NOT lagInFrame(running, 1, 0) OVER (PARTITION BY g ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS start FROM (SELECT toStartOfMinute(TimeUnix) AS t, if(Attributes['entity'] = 'sensor.kitchen_washing_machine_progress', 'Washing machine', 'Dishwasher') AS g, if(g = 'Washing machine', maxIf(Value, Attributes['entity'] = 'sensor.kitchen_washing_machine_progress') BETWEEN 2 AND 99, minIf(Value, Attributes['entity'] = 'sensor.dishwasher_remaining_time') < maxIf(Value, Attributes['entity'] = 'sensor.dishwasher_duration')) AS running FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] IN ('sensor.kitchen_washing_machine_progress', 'sensor.dishwasher_remaining_time', 'sensor.dishwasher_duration') AND MetricName IN ('hass_sensor_unit_percent', 'hass_sensor_duration_min') AND Value > 0 AND $__timeFilter(TimeUnix) GROUP BY t, g)) WHERE g = 'Dishwasher'), 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Door openings",
+      "description": "Times the door was opened in the time range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 23,
+        "w": 6,
+        "h": 8
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT countIf(Value = 1 AND pv = 0) FROM (SELECT Value, lagInFrame(Value) OVER (ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND Attributes['entity'] = 'binary_sensor.dishwasher_door_is_open' AND MetricName = 'hass_binary_sensor_state' AND $__timeFilter(TimeUnix))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Appliance alerts",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT any(Attributes['friendly_name']) AS alert, argMax(Value, TimeUnix) AS active FROM default.otel_metrics_gauge WHERE ServiceName = 'homeassistant' AND MetricName = 'hass_binary_sensor_state' AND Attributes['entity'] IN ('binary_sensor.dishwasher_no_salt', 'binary_sensor.dishwasher_no_rinse_aid', 'binary_sensor.dishwasher_check_the_filter', 'binary_sensor.dishwasher_no_water', 'binary_sensor.dishwasher_call_service', 'binary_sensor.dishwasher_door_is_open', 'binary_sensor.refrigerator_fridge_door', 'binary_sensor.refrigerator_freezer_door') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY Attributes['entity'] ORDER BY active DESC, alert"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "active"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "yes",
+                        "color": "orange"
+                      },
+                      "0": {
+                        "text": "no",
+                        "color": "transparent"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    }
+  ]
+}
