@@ -111,3 +111,22 @@ def status_cell(mapping):
     """Background-coloured cell from a value mapping of text -> (label, colour)."""
     return [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}},
             {"id": "mappings", "value": [{"type": "value", "options": {k: {"text": t, "color": c} for k, (t, c) in mapping.items()}}]}]
+
+def business_text(b, title, targets, content, styles, x, y, w, h, helpers="", mode="data", desc="", empty="No data", transparent=True):
+    """A Business Text panel: query results rendered through a Handlebars template into HTML, styled with CSS.
+
+    Grafana sanitises the HTML: class and style attributes survive, script, SVG and title attributes don't, so tooltips
+    are hidden children shown on hover. The CSS in styles isn't sanitised. Markdown wrapping is off so indented HTML
+    isn't read as code blocks. In data mode the template sees every query, as data.[0], data.[1] and so on.
+    """
+    b.panels.append({
+        "id": b.nid(), "type": "marcusolsson-dynamictext-panel", "title": title, "description": desc, "datasource": DS,
+        "gridPos": {"x": x, "y": y, "w": w, "h": h}, "targets": targets, "transparent": transparent,
+        "options": {"renderMode": mode, "content": content, "defaultContent": empty, "styles": styles, "helpers": helpers,
+                    "afterRender": "", "wrap": False, "editors": ["styles", "helpers"], "editor": {"format": "auto", "language": "html"},
+                    "externalStyles": [], "contentPartials": []}})
+
+def named(sql, ref):
+    t = target(sql, 1)
+    t["refId"] = ref
+    return t

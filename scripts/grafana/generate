@@ -40,6 +40,8 @@ qbittorrent     grafana/dashboards/home-qbittorrent.json
 rooms           grafana/dashboards/home-rooms.json
 security        grafana/dashboards/security-public-traffic.json
 servicemap      grafana/dashboards/services-service-map.json
+status          grafana/dashboards/services-status.json
+cockpit         grafana/dashboards/overview-cockpit.json
 unifi           grafana/dashboards/network-unifi.json
 uptime          grafana/dashboards/services-uptime.json
 weather         grafana/dashboards/home-weather.json

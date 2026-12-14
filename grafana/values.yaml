@@ -148,6 +148,12 @@ dashboards:
   services-service-map:
     folder: Services
     file: dashboards/services-service-map.json
+  services-status:
+    folder: Services
+    file: dashboards/services-status.json
+  overview-cockpit:
+    folder: Overview
+    file: dashboards/overview-cockpit.json
   security-public-traffic:
     folder: Security
     file: dashboards/security-public-traffic.json
