@@ -11,19 +11,53 @@ NE = "ServiceName = 'prometheus-node-exporter' AND Attributes['node'] != ''"
 HA = "ServiceName = 'homeassistant'"
 UP = "ServiceName = 'unpoller'"
 
-def card(key, title, level, headline, detail, link, source):
-    """One card: level 0 is fine, 1 needs a look, 2 is a problem."""
+def card(key, title, level, headline, detail, link, source, breakdown="''", spark=None):
+    """One card: level 0 is fine, 1 needs a look, 2 is a problem. breakdown is shown when the card is opened, and spark is an
+    optional (per_hour_sql, kind, unit, label) sparkline of the last 24 hours; kind fail draws non-zero hours as failures, and unit is
+    singular|plural."""
+    sql, kind, unit, label = spark or ("", "", "", "")
+    bars = hourly(sql) if sql else "''"
     return (f"SELECT '{key}' AS key, '{title}' AS title, toUInt8({level}) AS level, toString({headline}) AS headline, toString({detail}) AS detail, "
-            f"'/d/{link}' AS link FROM ({source})")
+            f"'/d/{link}' AS link, toString({breakdown}) AS items, toString({bars}) AS spark, '{kind}' AS kind, '{unit}' AS unit, "
+            f"'{label}' AS spark_label FROM ({source})")
 
+def items(rows):
+    """A card's breakdown, from rows of (ord, label, value, level), packed into one string: fields split by char(31), rows by char(30)."""
+    return (f"(SELECT arrayStringConcat(arrayMap(r -> concat(r.2, char(31), r.3, char(31), toString(r.4)), arraySort(r -> r.1, "
+            f"groupArray((ord, toString(label), toString(value), toUInt8(level))))), char(30)) FROM ({rows}))")
+
+def hourly(per_hour):
+    """24 hourly values from rows of (h, v), oldest first and comma-separated, with a blank for an hour with no data."""
+    at = "toStartOfHour(now()) - toIntervalHour(23 - i)"
+    return (f"(SELECT arrayStringConcat(arrayMap(i -> if(mapContains(m, {at}), toString(round(m[{at}], 2)), ''), range(24)), ',') "
+            f"FROM (SELECT mapFromArrays(groupArray(h), groupArray(toFloat64(v))) AS m FROM ({per_hour})))")
+
+def ago(seconds):
+    s = f"toUInt64(greatest(0, {seconds}))"
+    return (f"multiIf({s} < 60, 'just now', {s} < 3600, concat(toString(intDiv({s}, 60)), ' min ago'), {s} < 86400, concat(toString(intDiv({s}, 3600)), ' h ago'), "
+            f"{s} < 172800, '1 day ago', concat(toString(intDiv({s}, 86400)), ' days ago'))")
+
+DAY = "TimeUnix > toStartOfHour(now()) - INTERVAL 23 HOUR"
+HOUR = "toDateTime(toStartOfHour(TimeUnix)) AS h"
 PROBES_NOW = f"SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS s FROM {T} WHERE {BB} AND MetricName IN ('probe_success', 'probe_duration_seconds') AND {NOW} GROUP BY probe"
+LAST_FAILURE = ago("dateDiff('second', maxIf(TimeUnix, Value = 0), now())")
+SPEEDTEST_AGO = ago("toUnixTimestamp(now()) - argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_speedtest_rundate_seconds')")
 CARDS = [
     card("services", "Services", "if(down > 0, 2, 0)", "if(down > 0, concat(toString(down), ' down'), concat('All ', toString(total), ' up'))",
          "if(down > 0, arrayStringConcat(names, ', '), 'Every public address answered its last check')", "services-status",
-         f"SELECT countIf(up = 0) AS down, count() AS total, groupArrayIf(probe, up = 0) AS names FROM ({PROBES_NOW}) WHERE probe != 'vpn'"),
+         f"SELECT countIf(up = 0) AS down, count() AS total, groupArrayIf(probe, up = 0) AS names FROM ({PROBES_NOW}) WHERE probe != 'vpn'",
+         breakdown=items(f"SELECT (up, -s) AS ord, probe AS label, if(up = 0, 'Down', concat(toString(round(s * 1000)), ' ms')) AS value, if(up = 0, 2, 0) AS level FROM ({PROBES_NOW}) WHERE probe != 'vpn'"),
+         spark=(f"SELECT {HOUR}, countIf(Value = 0) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] != 'vpn' AND {DAY} GROUP BY h",
+                "fail", "failed check|failed checks", "Failed checks, last 24 h")),
     card("vpn", "VPN tunnel", "if(up = 1, 0, 2)", "if(up = 1, 'Up', 'Down')",
          "if(up = 1, concat('Answered through the tunnel in ', toString(round(s * 1000)), ' ms'), 'Traffic through binhex-qbittorrentvpn is hanging; its WireGuard config may have expired')",
-         "services-uptime", f"SELECT any(up) AS up, any(s) AS s FROM ({PROBES_NOW}) WHERE probe = 'vpn'"),
+         "services-uptime", f"SELECT any(up) AS up, any(s) AS s FROM ({PROBES_NOW}) WHERE probe = 'vpn'",
+         breakdown=items(f"SELECT 1 AS ord, 'Response time' AS label, concat(toString(round(s * 1000)), ' ms') AS value, 0 AS level FROM ({PROBES_NOW}) WHERE probe = 'vpn' UNION ALL "
+                         f"SELECT 2, 'Failed checks in 24 h', toString(countIf(Value = 0)), if(countIf(Value = 0) > 0, 1, 0) FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] = 'vpn' AND {DAY} UNION ALL "
+                         f"SELECT 3, 'Last failure', if(countIf(Value = 0) = 0, 'None in 24 h', {LAST_FAILURE}), 0 FROM {T} "
+                         f"WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] = 'vpn' AND {DAY}"),
+         spark=(f"SELECT {HOUR}, countIf(Value = 0) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] = 'vpn' AND {DAY} GROUP BY h",
+                "fail", "failed check|failed checks", "Failed checks, last 24 h")),
     card("kubernetes", "Kubernetes", "multiIf(not_ready > 0, 2, stuck > 0 OR apps_bad > 0, 1, 0)",
          "multiIf(not_ready > 0, concat(toString(not_ready), ' node(s) not ready'), stuck > 0, concat(toString(stuck), ' pod(s) not running'), apps_bad > 0, concat(toString(apps_bad), ' app(s) need syncing'), 'Healthy')",
          "concat(toString(nodes), ' nodes · ', toString(running), ' pods running · ', toString(apps), ' Argo CD apps')", "k8s-workloads-clickhouse",
@@ -32,13 +66,31 @@ CARDS = [
          f"(SELECT countIf(v = 1) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE {KSM} AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Pending', 'Failed', 'Unknown') AND {NOW} GROUP BY Attributes['namespace'], Attributes['pod'], Attributes['phase'])) AS stuck, "
          f"(SELECT countIf(v = 1) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE {KSM} AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] = 'Running' AND {NOW} GROUP BY Attributes['namespace'], Attributes['pod'])) AS running, "
          f"(SELECT countIf(h != 'Healthy' OR s != 'Synced') FROM (SELECT argMax(Attributes['health_status'], TimeUnix) AS h, argMax(Attributes['sync_status'], TimeUnix) AS s FROM {T} WHERE MetricName = 'argocd_app_info' AND {NOW} GROUP BY Attributes['name'])) AS apps_bad, "
-         f"(SELECT uniqExact(Attributes['name']) FROM {T} WHERE MetricName = 'argocd_app_info' AND {NOW}) AS apps"),
+         f"(SELECT uniqExact(Attributes['name']) FROM {T} WHERE MetricName = 'argocd_app_info' AND {NOW}) AS apps",
+         breakdown=items(f"SELECT 1 AS ord, Attributes['node'] AS label, if(argMax(Value, TimeUnix) = 1, 'Ready', 'Not ready') AS value, if(argMax(Value, TimeUnix) = 1, 0, 2) AS level FROM {T} "
+                         f"WHERE {KSM} AND MetricName = 'kube_node_status_condition' AND Attributes['condition'] = 'Ready' AND Attributes['status'] = 'true' AND {NOW} GROUP BY label UNION ALL "
+                         f"SELECT 2, concat(ns, '/', pod), phase, 1 FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM {T} "
+                         f"WHERE {KSM} AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Pending', 'Failed', 'Unknown') AND {NOW} GROUP BY ns, pod, phase) WHERE v = 1 UNION ALL "
+                         f"SELECT 3, concat('Argo CD ', name), concat(h, ' · ', s), 1 FROM (SELECT Attributes['name'] AS name, argMax(Attributes['health_status'], TimeUnix) AS h, argMax(Attributes['sync_status'], TimeUnix) AS s FROM {T} "
+                         f"WHERE MetricName = 'argocd_app_info' AND {NOW} GROUP BY name) WHERE h != 'Healthy' OR s != 'Synced'"),
+         spark=(f"SELECT {HOUR}, uniqExactIf((Attributes['namespace'], Attributes['pod']), Value = 1) AS v FROM {T} WHERE {KSM} AND MetricName = 'kube_pod_status_phase' "
+                f"AND Attributes['phase'] IN ('Pending', 'Failed', 'Unknown') AND {DAY} GROUP BY h", "fail", "pod not running|pods not running", "Pods not running, last 24 h")),
     card("ha-backup", "Home Assistant backups", "if(ha_days > 2, 1, 0)",
          "if(ha_days < 1, concat(toString(round(ha_days * 24)), ' h ago'), concat(toString(round(ha_days)), ' days ago'))",
          "if(ha_days > 2, 'Automatic backups are failing; Settings → System → Logs says why', 'Last automatic backup copied to the NAS')",
          "ha-health-clickhouse",
          f"SELECT (toUnixTimestamp(now()) - argMax(Value, TimeUnix)) / 86400 AS ha_days FROM {T} WHERE {HA} AND MetricName = 'hass_sensor_timestamp_seconds' "
-         f"AND Attributes['entity'] = 'sensor.backup_last_successful_automatic_backup' AND {NOW}"),
+         f"AND Attributes['entity'] = 'sensor.backup_last_successful_automatic_backup' AND {NOW}",
+         breakdown=items(f"SELECT r.1 AS ord, r.2 AS label, r.3 AS value, r.4 AS level FROM (SELECT ok, tried, next, mib FROM (SELECT "
+                         f"argMaxIf(Value, TimeUnix, e = 'sensor.backup_last_successful_automatic_backup' AND MetricName = 'hass_sensor_timestamp_seconds') AS ok, "
+                         f"argMaxIf(Value, TimeUnix, e = 'sensor.backup_last_attempted_automatic_backup' AND MetricName = 'hass_sensor_timestamp_seconds') AS tried, "
+                         f"argMaxIf(Value, TimeUnix, e = 'sensor.backup_next_scheduled_automatic_backup' AND MetricName = 'hass_sensor_timestamp_seconds') AS next, "
+                         f"argMaxIf(Value, TimeUnix, e = 'sensor.backup_last_successful_automatic_backup_size' AND MetricName = 'hass_sensor_data_size_mib') AS mib "
+                         f"FROM (SELECT Attributes['entity'] AS e, * FROM {T} WHERE {HA} AND Attributes['entity'] LIKE 'sensor.backup_%' AND {NOW}))) "
+                         f"ARRAY JOIN [(1, 'Last success', {ago('toUnixTimestamp(now()) - ok')}, toUInt8(0)), "
+                         f"(2, 'Last attempt', if(tried > ok, concat('Failed, ', {ago('toUnixTimestamp(now()) - tried')}), 'Succeeded'), toUInt8(tried > ok)), "
+                         f"(3, 'Next run', if(next > toUnixTimestamp(now()), concat('in ', toString(intDiv(toUInt64(next - toUnixTimestamp(now())), 3600)), ' h'), 'Not scheduled'), toUInt8(next <= toUnixTimestamp(now()))), "
+                         f"(4, 'Size', formatReadableSize(mib * 1048576), toUInt8(0))] AS r")),
     card("pg-backup", "Postgres backups", "if(failing > 0, 1, 0)",
          "if(failing > 0, concat(toString(failing), ' failing'), 'Archiving')",
          "if(failing > 0, concat('WAL archiving is failing for ', arrayStringConcat(names, ', ')), concat('WAL archiving is working for all ', toString(total), ' clusters'))",
@@ -46,7 +98,14 @@ CARDS = [
          f"SELECT countIf(f >= 0 AND f < a) AS failing, groupArrayIf(ns, f >= 0 AND f < a) AS names, count() AS total FROM (SELECT Attributes['namespace'] AS ns, "
          f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, "
          f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
-         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)"),
+         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)",
+         breakdown=items(f"SELECT ns AS ord, ns AS label, if(f >= 0 AND f < a, concat('Failing since ', {ago('f')}), concat('Last WAL archived ', {ago('a')})) AS value, "
+                         f"if(f >= 0 AND f < a, 1, 0) AS level FROM (SELECT Attributes['namespace'] AS ns, "
+                         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, "
+                         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
+                         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)"),
+         spark=(f"SELECT h, sum(d) AS v FROM (SELECT {HOUR}, max(Value) - min(Value) AS d FROM {T} WHERE MetricName = 'cnpg_pg_stat_archiver_archived_count' AND {DAY} "
+                f"GROUP BY h, Attributes['namespace']) GROUP BY h", "value", "WAL file archived|WAL files archived", "WAL files archived, last 24 h")),
     card("storage", "Storage", "multiIf(smart_bad > 0, 2, fullest > 0.85 OR hottest > 50, 1, 0)",
          "multiIf(smart_bad > 0, concat(toString(smart_bad), ' disk(s) failing'), fullest > 0.85, concat('A disk is ', toString(round(fullest * 100)), '% full'), hottest > 50, concat('A disk is at ', toString(round(hottest)), '°C'), 'Healthy')",
          "concat('Fullest node disk ', toString(round(fullest * 100)), '% · NAS ', formatReadableSize(nas_free), ' free · ', toString(smart_total), ' disks pass SMART')",
@@ -55,26 +114,58 @@ CARDS = [
          f"(SELECT min(v) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE ServiceName = 'exportarr' AND match(MetricName, '_rootfolder_freespace_bytes$') AND {NOW} GROUP BY MetricName, Attributes['path'])) AS nas_free, "
          f"(SELECT countIf(v < 1) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE MetricName = 'smartctl_device_smart_status' AND {NOW} GROUP BY Attributes['device'])) AS smart_bad, "
          f"(SELECT count() FROM (SELECT 1 FROM {T} WHERE MetricName = 'smartctl_device_smart_status' AND {NOW} GROUP BY Attributes['device'])) AS smart_total, "
-         f"(SELECT max(v) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE MetricName = 'smartctl_device_temperature' AND Attributes['temperature_type'] IN ('', 'current') AND {NOW} GROUP BY Attributes['device'])) AS hottest"),
+         f"(SELECT max(v) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE MetricName = 'smartctl_device_temperature' AND Attributes['temperature_type'] IN ('', 'current') AND {NOW} GROUP BY Attributes['device'])) AS hottest",
+         breakdown=items(f"SELECT (1, -u) AS ord, concat(node, ' ', mount) AS label, concat(toString(round(u * 100)), '% used') AS value, if(u > 0.85, 1, 0) AS level FROM (SELECT Attributes['node'] AS node, Attributes['mountpoint'] AS mount, "
+                         f"1 - argMaxIf(Value, TimeUnix, MetricName = 'node_filesystem_avail_bytes') / nullIf(argMaxIf(Value, TimeUnix, MetricName = 'node_filesystem_size_bytes'), 0) AS u FROM {T} "
+                         f"WHERE {NE} AND Attributes['fstype'] IN ('xfs', 'ext4', 'btrfs') AND Attributes['mountpoint'] NOT LIKE '/var/lib/kubelet/%' AND MetricName IN ('node_filesystem_avail_bytes', 'node_filesystem_size_bytes') AND {NOW} GROUP BY node, mount) UNION ALL "
+                         f"SELECT (2, 0), 'NAS media share', concat(formatReadableSize(min(v)), ' free'), 0 FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE ServiceName = 'exportarr' AND match(MetricName, '_rootfolder_freespace_bytes$') AND {NOW} GROUP BY MetricName, Attributes['path']) UNION ALL "
+                         f"SELECT (3, -t), concat(d, if(m = '', '', concat(' · ', m))), concat(toString(round(t)), '°C · ', if(ok >= 1, 'SMART OK', 'SMART failing')), multiIf(ok < 1, 2, t > 50, 1, 0) FROM (SELECT Attributes['device'] AS d, "
+                         f"anyIf(Attributes['model_name'], Attributes['model_name'] != '') AS m, argMaxIf(Value, TimeUnix, MetricName = 'smartctl_device_temperature' AND Attributes['temperature_type'] IN ('', 'current')) AS t, "
+                         f"argMaxIf(Value, TimeUnix, MetricName = 'smartctl_device_smart_status') AS ok FROM {T} WHERE MetricName IN ('smartctl_device', 'smartctl_device_temperature', 'smartctl_device_smart_status') AND {NOW} GROUP BY d)"),
+         spark=(f"SELECT h, max(v) AS v FROM (SELECT {HOUR}, avg(Value) AS v FROM {T} WHERE MetricName = 'smartctl_device_temperature' AND Attributes['temperature_type'] IN ('', 'current') AND {DAY} "
+                f"GROUP BY h, Attributes['device']) GROUP BY h", "value", "°C|°C", "Hottest disk, last 24 h")),
     card("internet", "Internet", "if(avail < 99 OR latency_ms > 100, 1, 0)",
          "concat(toString(round(down_mbps)), ' / ', toString(round(up_mbps)), ' Mbps')",
          "concat('Latency ', toString(round(latency_ms)), ' ms · ', toString(round(avail, 1)), '% of checks OK')", "unifi-clickhouse",
          f"SELECT (SELECT min(v) FROM (SELECT avg(Value) AS v FROM {T} WHERE {UP} AND MetricName = 'unpoller_device_wan_monitor_availability_percent' AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY Attributes['target'])) AS avail, "
          f"(SELECT avg(Value) * 1000 FROM {T} WHERE {UP} AND MetricName = 'unpoller_device_wan_latency_seconds' AND TimeUnix > now() - INTERVAL 10 MINUTE) AS latency_ms, "
          f"(SELECT argMax(Value, TimeUnix) FROM {T} WHERE {UP} AND MetricName = 'unpoller_device_speedtest_download' AND TimeUnix > now() - INTERVAL 1 DAY) AS down_mbps, "
-         f"(SELECT argMax(Value, TimeUnix) FROM {T} WHERE {UP} AND MetricName = 'unpoller_device_speedtest_upload' AND TimeUnix > now() - INTERVAL 1 DAY) AS up_mbps"),
+         f"(SELECT argMax(Value, TimeUnix) FROM {T} WHERE {UP} AND MetricName = 'unpoller_device_speedtest_upload' AND TimeUnix > now() - INTERVAL 1 DAY) AS up_mbps",
+         breakdown=items(f"SELECT 1 AS ord, 'Speed test' AS label, concat(toString(round(argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_speedtest_download'))), ' / ', "
+                         f"toString(round(argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_speedtest_upload'))), ' Mbps · ', {SPEEDTEST_AGO}) AS value, 0 AS level "
+                         f"FROM {T} WHERE {UP} AND MetricName IN ('unpoller_device_speedtest_download', 'unpoller_device_speedtest_upload', 'unpoller_device_speedtest_rundate_seconds') AND TimeUnix > now() - INTERVAL 1 DAY UNION ALL "
+                         f"SELECT 2, Attributes['target'], concat(toString(round(avgIf(Value, MetricName = 'unpoller_device_wan_monitor_availability_percent'), 1)), '% · ', "
+                         f"toString(round(avgIf(Value, MetricName = 'unpoller_device_wan_monitor_latency_average_seconds') * 1000)), ' ms'), if(avgIf(Value, MetricName = 'unpoller_device_wan_monitor_availability_percent') < 99, 1, 0) "
+                         f"FROM {T} WHERE {UP} AND MetricName IN ('unpoller_device_wan_monitor_availability_percent', 'unpoller_device_wan_monitor_latency_average_seconds') AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY Attributes['target']"),
+         spark=(f"SELECT {HOUR}, avg(Value) * 1000 AS v FROM {T} WHERE {UP} AND MetricName = 'unpoller_device_wan_latency_seconds' AND {DAY} GROUP BY h", "value", "ms|ms", "WAN latency, last 24 h")),
     card("certificates", "Certificates", "multiIf(days < 7, 2, days < 14, 1, 0)", "concat(toString(floor(days)), ' days left')",
          "if(days < 14, 'cert-manager should have renewed by now', 'cert-manager renews them at 15 days')", "certificates-clickhouse",
          f"SELECT (min(v) - toUnixTimestamp(now())) / 86400 AS days FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_ssl_earliest_cert_expiry' "
-         f"AND Attributes['certificate'] != 'ignore' AND Value > 0 AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY Attributes['probe'])"),
+         f"AND Attributes['certificate'] != 'ignore' AND Value > 0 AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY Attributes['probe'])",
+         breakdown=items(f"SELECT d AS ord, formatDateTime(toDateTime(min(v)), '%e %b') AS label, concat(toString(count()), if(count() = 1, ' certificate', ' certificates'), ' · ', toString(d), ' days left') AS value, "
+                         f"multiIf(d < 7, 2, d < 14, 1, 0) AS level FROM (SELECT argMax(Value, TimeUnix) AS v, toUInt32(floor((v - toUnixTimestamp(now())) / 86400)) AS d FROM {T} WHERE {BB} AND MetricName = 'probe_ssl_earliest_cert_expiry' "
+                         f"AND Attributes['certificate'] != 'ignore' AND Value > 0 AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY Attributes['probe']) GROUP BY d")),
     card("router", "Dream Router", "if(mem > 0.9, 1, 0)", "concat('Memory ', toString(round(mem * 100)), '%')",
          "concat('CPU ', toString(round(cpu * 100)), '% · ', toString(clients), ' clients')", "unifi-clickhouse",
          f"SELECT argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_memory_utilization_ratio') AS mem, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_cpu_utilization_ratio') AS cpu, "
          f"(SELECT uniqExact(Attributes['mac']) FROM {T} WHERE {UP} AND MetricName = 'unpoller_client_uptime_seconds' AND {NOW}) AS clients "
-         f"FROM {T} WHERE {UP} AND Attributes['name'] = 'Dream Router' AND MetricName IN ('unpoller_device_memory_utilization_ratio', 'unpoller_device_cpu_utilization_ratio') AND {NOW}"),
+         f"FROM {T} WHERE {UP} AND Attributes['name'] = 'Dream Router' AND MetricName IN ('unpoller_device_memory_utilization_ratio', 'unpoller_device_cpu_utilization_ratio') AND {NOW}",
+         breakdown=items(f"SELECT r.1 AS ord, r.2 AS label, r.3 AS value, r.4 AS level FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_cpu_utilization_ratio') AS cpu, "
+                         f"argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_memory_utilization_ratio') AS mem, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_temperature_celsius') AS temp, "
+                         f"argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_uptime_seconds') AS up FROM {T} WHERE {UP} AND Attributes['name'] = 'Dream Router' "
+                         f"AND MetricName IN ('unpoller_device_cpu_utilization_ratio', 'unpoller_device_memory_utilization_ratio', 'unpoller_device_temperature_celsius', 'unpoller_device_uptime_seconds') AND {NOW}) "
+                         f"ARRAY JOIN [(1, 'CPU', concat(toString(round(cpu * 100)), '%'), toUInt8(0)), (2, 'Memory', concat(toString(round(mem * 100)), '%'), toUInt8(mem > 0.9)), "
+                         f"(3, 'Temperature', concat(toString(round(temp)), '°C'), toUInt8(0)), (4, 'Up for', concat(toString(intDiv(toUInt64(up), 86400)), ' days'), toUInt8(0))] AS r"),
+         spark=(f"SELECT {HOUR}, avg(Value) * 100 AS v FROM {T} WHERE {UP} AND Attributes['name'] = 'Dream Router' AND MetricName = 'unpoller_device_cpu_utilization_ratio' AND {DAY} GROUP BY h",
+                "value", "% CPU|% CPU", "CPU, last 24 h")),
     card("telemetry", "Telemetry", "if(per_min = 0, 2, 0)", "if(per_min = 0, 'Nothing arriving', concat(toString(round(per_min / 1000)), 'k samples/min'))",
          "concat(toString(round(logs_per_min)), ' log lines/min into ClickHouse')", "observability-health-clickhouse",
-         f"SELECT (SELECT count() / 5 FROM {T} WHERE {NOW}) AS per_min, (SELECT count() / 5 FROM default.otel_logs WHERE Timestamp > now() - INTERVAL 5 MINUTE) AS logs_per_min"),
+         f"SELECT (SELECT count() / 5 FROM {T} WHERE {NOW}) AS per_min, (SELECT count() / 5 FROM default.otel_logs WHERE Timestamp > now() - INTERVAL 5 MINUTE) AS logs_per_min",
+         breakdown=items(f"SELECT (1, -n) AS ord, ServiceName AS label, concat(toString(round(n / 5000, 1)), 'k samples/min') AS value, 0 AS level FROM "
+                         f"(SELECT ServiceName, count() AS n FROM {T} WHERE {NOW} GROUP BY ServiceName ORDER BY n DESC LIMIT 6) UNION ALL "
+                         f"SELECT (2, -n), concat(ns, ' logs'), concat(toString(round(n / 5)), ' lines/min'), 0 FROM (SELECT LogAttributes['namespace'] AS ns, count() AS n FROM default.otel_logs "
+                         f"WHERE Timestamp > now() - INTERVAL 5 MINUTE GROUP BY ns ORDER BY n DESC LIMIT 3)"),
+         spark=(f"SELECT {HOUR}, count() AS v FROM {T} WHERE {DAY} GROUP BY h", "value", "sample|samples", "Samples per hour, last 24 h")),
 ]
 CARDS_SQL = " UNION ALL ".join(CARDS)
 
@@ -88,14 +179,64 @@ hb.registerHelper('ordered', (rows) => {
   const order = ['services', 'vpn', 'kubernetes', 'ha-backup', 'pg-backup', 'storage', 'internet', 'certificates', 'router', 'telemetry'];
   return [...(rows || [])].sort((a, b) => b.level - a.level || order.indexOf(a.key) - order.indexOf(b.key));
 });
+// Unpacks a card's breakdown: fields split by \x1f, rows by \x1e
+hb.registerHelper('breakdown', (s) => (s || '').split('\x1e').filter(Boolean).map((r) => {
+  const [label, value, level] = r.split('\x1f');
+  return { label, value, level: +level };
+}));
+const compact = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : `${Math.round(v * 10) / 10}`);
+// 24 hourly bars, oldest first. A fail sparkline draws hours with failures in red and clean hours as a short green tick.
+// The last bar is the hour in progress, drawn fainter
+hb.registerHelper('bars', (s, kind, units) => {
+  if (!s) return null;
+  const [one, many] = units.split('|');
+  const values = s.split(',').map((v) => (v === '' ? null : +v));
+  const max = Math.max(0, ...values.filter((v) => v !== null));
+  const hour = new Date();
+  hour.setMinutes(0, 0, 0);
+  return { bars: values.map((v, i) => {
+    const at = new Date(hour.getTime() - (23 - i) * 3600e3).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (v === null) return { cls: 'gap', h: 100, tip: `${at} · no data` };
+    if (kind === 'fail') return v > 0 ? { cls: 'bad', h: Math.max(35, (v / max) * 100), tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` } : { cls: 'ok', h: 14, tip: `${at} · none` };
+    return { cls: 'val', h: max ? Math.max(6, (v / max) * 100) : 6, tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` };
+  }).map((b, i, all) => (i === all.length - 1 ? { ...b, cls: `${b.cls} now`, tip: `${b.tip} so far` } : b)) };
+});
+"""
+
+# The dashboard refreshes every minute, which redraws the cards, so remember which ones were opened or closed. The key
+# includes the level, so a card that changes state falls back to its default: open when there's something wrong
+AFTER_RENDER = r"""
+const store = 'cockpit-open';
+const read = () => JSON.parse(sessionStorage.getItem(store) || '{}');
+const cards = [...context.element.querySelectorAll('details[data-key]')];
+const saved = read();
+cards.forEach((d) => {
+  const k = `${d.dataset.key}:${d.dataset.level}`;
+  if (k in saved) d.open = saved[k];
+});
+const onToggle = (e) => {
+  const d = e.target;
+  const s = read();
+  s[`${d.dataset.key}:${d.dataset.level}`] = d.open;
+  sessionStorage.setItem(store, JSON.stringify(s));
+};
+cards.forEach((d) => d.addEventListener('toggle', onToggle));
+return () => cards.forEach((d) => d.removeEventListener('toggle', onToggle));
 """
 
 CONTENT = """<div class="cockpit">
 {{#with (worst data)}}<div class="hero l{{level}}"><div class="ring"></div><div><div class="q">Is everything OK?</div>
 <div class="a">{{#if (eq level 0)}}Yes, all good{{else}}{{#if (eq level 1)}}Mostly, a few things to look at{{else}}No, something needs attention{{/if}}{{/if}}</div></div></div>{{/with}}
 <div class="cards">
-{{#each (ordered data)}}<a class="card l{{level}}" href="{{link}}"><div class="top"><span class="title">{{title}}</span><span class="pill">{{word level}}</span></div>
-<div class="headline">{{headline}}</div><div class="detail">{{detail}}</div><div class="more">Open dashboard →</div></a>
+{{#each (ordered data)}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
+<summary><div class="top"><span class="title">{{title}}</span><span class="pill">{{word level}}</span></div>
+<div class="headline">{{headline}}</div><div class="detail">{{detail}}</div>
+{{#with (bars spark kind unit)}}<div class="spark">{{#each bars}}<span class="b"><span class="fill {{cls}}" style="height: {{h}}%"></span><span class="tip">{{tip}}</span></span>{{/each}}</div>
+<div class="axis"><span>{{../spark_label}}</span><span>now</span></div>{{/with}}
+<div class="chev"></div></summary>
+<div class="body">{{#each (breakdown items)}}<div class="item l{{level}}"><span class="dot"></span><span class="label">{{label}}</span><span class="value">{{value}}</span></div>{{/each}}
+<a class="open" href="{{link}}">Open dashboard →</a></div>
+</details>
 {{/each}}
 </div>
 </div>"""
@@ -113,13 +254,14 @@ STYLES = f"""
 @keyframes glow {{ 50% {{ box-shadow: 0 0 6px rgba(208,59,59,0.2); }} }}
 .q {{ color: #c3c2b7; font-size: 14px; letter-spacing: .02em; }}
 .a {{ color: #f0efec; font-size: 26px; font-weight: 650; margin-top: 2px; }}
-.cards {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }}
-.card {{ display: block; text-decoration: none; color: inherit; padding: 18px 20px 16px; border-radius: 14px; background: rgba(255,255,255,0.03);
-  border: 1px solid rgba(255,255,255,0.07); border-left-width: 4px; transition: transform .15s ease, background .15s ease, border-color .15s ease; }}
-.card:hover {{ transform: translateY(-2px); background: rgba(255,255,255,0.055); }}
+.cards {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }}
+.card {{ border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-left-width: 4px; }}
 .card.l0 {{ border-left-color: {GOOD}; }}
 .card.l1 {{ border-left-color: {WARNING}; background: rgba(250,178,25,0.06); }}
 .card.l2 {{ border-left-color: {CRITICAL}; background: rgba(208,59,59,0.09); }}
+.card summary {{ display: block; list-style: none; cursor: pointer; padding: 18px 20px 12px; border-radius: 14px; transition: background .15s ease; }}
+.card summary::-webkit-details-marker {{ display: none; }}
+.card summary:hover {{ background: rgba(255,255,255,0.03); }}
 .top {{ display: flex; justify-content: space-between; align-items: center; }}
 .title {{ color: #c3c2b7; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }}
 .pill {{ font-size: 12px; padding: 2px 10px; border-radius: 999px; font-weight: 600; }}
@@ -128,12 +270,36 @@ STYLES = f"""
 .l2 .pill {{ background: rgba(208,59,59,0.22); color: #ff8a8a; }}
 .headline {{ color: #f0efec; font-size: 24px; font-weight: 600; margin: 10px 0 4px; font-feature-settings: 'tnum'; }}
 .detail {{ color: #a9a89f; font-size: 13px; line-height: 1.45; min-height: 38px; }}
-.more {{ color: {MUTED}; font-size: 12px; margin-top: 10px; opacity: 0; transition: opacity .15s ease; }}
-.card:hover .more {{ opacity: 1; }}
+.spark {{ display: flex; align-items: stretch; gap: 2px; height: 30px; margin-top: 12px; }}
+.b {{ flex: 1; position: relative; display: flex; align-items: flex-end; }}
+.fill {{ width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; }}
+.fill.val {{ background: {SERIES[0]}; opacity: .8; }}
+.fill.ok {{ background: {GOOD}; opacity: .55; }}
+.fill.bad {{ background: {CRITICAL}; }}
+.fill.gap {{ background: repeating-linear-gradient(135deg, rgba(255,255,255,0.07) 0 2px, transparent 2px 5px); }}
+.fill.now {{ opacity: .4; }}
+.b:hover .fill {{ opacity: 1; filter: brightness(1.25); }}
+.tip {{ display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 5; pointer-events: none;
+  background: #22252b; border: 1px solid rgba(255,255,255,0.14); color: #f0efec; font-size: 11px; padding: 3px 8px; border-radius: 6px; }}
+.b:hover .tip {{ display: block; }}
+.axis {{ display: flex; justify-content: space-between; color: {MUTED}; font-size: 11px; margin-top: 4px; }}
+.chev {{ color: {MUTED}; font-size: 12px; margin-top: 8px; }}
+.chev::after {{ content: 'Show details ▾'; }}
+details[open] .chev::after {{ content: 'Hide details ▴'; }}
+.body {{ padding: 0 20px 16px; }}
+.item {{ display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); font-size: 13px; }}
+.dot {{ width: 7px; height: 7px; border-radius: 50%; flex: none; }}
+.item.l0 .dot {{ background: {GOOD}; }}
+.item.l1 .dot {{ background: {WARNING}; }}
+.item.l2 .dot {{ background: {CRITICAL}; }}
+.item .label {{ color: #c3c2b7; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.item .value {{ color: #f0efec; font-feature-settings: 'tnum'; white-space: nowrap; }}
+.open {{ display: inline-block; margin-top: 10px; color: {SERIES[0]}; font-size: 12px; text-decoration: none; }}
+.open:hover {{ text-decoration: underline; }}
 """
 
 b = Builder()
-business_text(b, "", [named(CARDS_SQL, "cards")], CONTENT, STYLES, 0, 0, 24, 30, helpers=HELPERS, mode="allRows", empty="No data yet")
+business_text(b, "", [named(CARDS_SQL, "cards")], CONTENT, STYLES, 0, 0, 24, 30, helpers=HELPERS, after_render=AFTER_RENDER, mode="allRows", empty="No data yet")
 d = dashboard("homelab-cockpit", "Overview / Is everything OK?", "One card per thing worth checking when something feels off, each linking to its detailed dashboard",
               ["overview", "clickhouse"], [var_ds()], b.panels, time_from="now-1h")
 d["timepicker"] = {"hidden": True}

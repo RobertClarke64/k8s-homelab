@@ -112,7 +112,7 @@ def status_cell(mapping):
     return [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}},
             {"id": "mappings", "value": [{"type": "value", "options": {k: {"text": t, "color": c} for k, (t, c) in mapping.items()}}]}]
 
-def business_text(b, title, targets, content, styles, x, y, w, h, helpers="", mode="data", desc="", empty="No data", transparent=True):
+def business_text(b, title, targets, content, styles, x, y, w, h, helpers="", after_render="", mode="data", desc="", empty="No data", transparent=True):
     """A Business Text panel: query results rendered through a Handlebars template into HTML, styled with CSS.
 
     Grafana sanitises the HTML: class and style attributes survive, script, SVG and title attributes don't, so tooltips
@@ -123,7 +123,7 @@ def business_text(b, title, targets, content, styles, x, y, w, h, helpers="", mo
         "id": b.nid(), "type": "marcusolsson-dynamictext-panel", "title": title, "description": desc, "datasource": DS,
         "gridPos": {"x": x, "y": y, "w": w, "h": h}, "targets": targets, "transparent": transparent,
         "options": {"renderMode": mode, "content": content, "defaultContent": empty, "styles": styles, "helpers": helpers,
-                    "afterRender": "", "wrap": False, "editors": ["styles", "helpers"], "editor": {"format": "auto", "language": "html"},
+                    "afterRender": after_render, "wrap": False, "editors": ["styles", "helpers"], "editor": {"format": "auto", "language": "html"},
                     "externalStyles": [], "contentPartials": []}})
 
 def named(sql, ref):
