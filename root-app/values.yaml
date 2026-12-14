@@ -16,7 +16,7 @@ applications:
     # renovate: datasource=helm
     repoURL: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
-    targetRevision: 0.29.2
+    targetRevision: 0.30.0
     extraSyncOptions:
       - ServerSideApply=true
   # Backs up the CloudNativePG clusters to object storage. It has to run in the operator's namespace
