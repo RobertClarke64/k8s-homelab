@@ -240,11 +240,20 @@ modules:
       preferred_ip_protocol: ip4
       no_follow_redirects: true
       valid_status_codes: [200, 201, 202, 204, 301, 302, 303, 307, 308, 401, 403]
+  http_via_vpn:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      proxy_url: {{ .Values.custom.vpnProbe.proxy | quote }}
 `
 
 	targets = [
 {{- range .Values.custom.uptimeProbes }}
 		{"name" = {{ .name | quote }}, "address" = {{ .url | quote }}, "module" = "http_up", "probe" = {{ .name | quote }}},
+{{- end }}
+{{- with .Values.custom.vpnProbe }}
+		{"name" = {{ .name | quote }}, "address" = {{ .url | quote }}, "module" = "http_via_vpn", "probe" = {{ .name | quote }}},
 {{- end }}
 	]
 }
