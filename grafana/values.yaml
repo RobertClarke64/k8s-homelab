@@ -94,6 +94,9 @@ dashboards:
   gateway:
     folder: Observability
     file: dashboards/gateway.json
+  clickhouse-capacity:
+    folder: Observability
+    file: dashboards/clickhouse-capacity.json
   home-energy:
     folder: Home
     file: dashboards/home-energy.json

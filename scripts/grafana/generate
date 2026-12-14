@@ -18,6 +18,7 @@ argocd          argocd/dashboards/argocd-overview.json
 arr             grafana/dashboards/media-arr-stack.json
 bambu           grafana/dashboards/home-bambu.json
 certs           grafana/dashboards/certificates.json
+clickhouse_capacity grafana/dashboards/clickhouse-capacity.json
 changes         grafana/dashboards/kubernetes-changes.json
 climate         grafana/dashboards/home-climate.json
 energy          grafana/dashboards/home-energy.json
