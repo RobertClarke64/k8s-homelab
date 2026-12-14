@@ -29,6 +29,17 @@ tandoor-recipes:
                   name: tandoor
                   key: SECRET_KEY
                   expandObjectName: false
+              # The database below, rather than the one TrueCharts creates. The user, database name and port are the same
+              POSTGRES_HOST:
+                secretKeyRef:
+                  name: tandoor-cluster-app
+                  key: host
+                  expandObjectName: false
+              POSTGRES_PASSWORD:
+                secretKeyRef:
+                  name: tandoor-cluster-app
+                  key: password
+                  expandObjectName: false
 
   dependencies:
     postgresql:
