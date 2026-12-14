@@ -251,6 +251,7 @@ hb.registerHelper('word', (l) => ['OK', 'Check', 'Problem'][l] || '?');
 hb.registerHelper('answer', (l) => answers[l]);
 const when = (t) => new Date(+t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 hb.registerHelper('when', when);
+hb.registerHelper('clock', () => when(Date.now()));
 // A dashboard link opened on the half hour either side of a time, unless it has its own time range
 const around = (link, t) => (link.includes('from=') ? link : `${link}${link.includes('?') ? '&' : '?'}from=${+t - 18e5}&to=${+t + 18e5}`);
 hb.registerHelper('around', around);
@@ -372,23 +373,29 @@ const silence = (a, until) => act('silence', 'Silenced', async () => {
 });
 const unsilence = (a) => act('unsilence', 'Unsilenced', () => Promise.all(a.status.silencedBy.map((id) => call('DELETE', `${api}/silence/${id}`))));
 
-const banner = (active) => {
+const fact = (name, text, cls = '') => {
+  const f = hero && hero.querySelector(`[data-fact="${name}"]`);
+  if (!f) return;
+  f.className = `fact ${cls}`;
+  f.querySelector('.v').textContent = text;
+};
+const banner = (active, silenced) => {
   if (!hero) return;
   const level = Math.max(+hero.dataset.level, ...active.map((a) => (a.labels.severity === 'critical' ? 2 : 1)));
   hero.className = `hero l${level}`;
   hero.querySelector('.a').textContent = answers[level];
-  hero.querySelector('.why').textContent = active.length ? `${active.length} alert${active.length === 1 ? '' : 's'} firing` : '';
+  const quiet = silenced ? ` · ${silenced} silenced` : '';
+  fact('alerts', active.length ? `${active.length} firing${quiet}` : `None firing${quiet}`, active.length ? `l${level}` : '');
 };
 
 const draw = ({ alerts, ends }) => {
   if (!alive || !strip) return;
   const active = alerts.filter((a) => a.status.state !== 'suppressed');
   const firing = active.length;
-  banner(active);
-  if (!alerts.length) {
-    strip.replaceChildren(el('div', 'alerts-empty ok', 'No alerts firing'));
-    return;
-  }
+  banner(active, alerts.length - firing);
+  // The banner says when nothing's firing, so the strip only shows when there's an alert to act on
+  strip.hidden = !alerts.length;
+  if (!alerts.length) return;
   const head = el('div', 'alerts-head');
   head.append(el('span', '', firing ? `${firing} alert${firing === 1 ? '' : 's'} firing` : 'No alerts firing'), el('span', 'muted', alerts.length > firing ? `${alerts.length - firing} silenced` : ''));
   const rows = alerts.map((a) => {
@@ -434,7 +441,10 @@ const load = async () => {
     self.alerts = { alerts, ends };
     draw(self.alerts);
   } catch (e) {
-    if (alive && strip) strip.replaceChildren(el('div', 'alerts-empty', `Couldn't load alerts: ${e.message}`));
+    if (!alive || !strip) return;
+    strip.hidden = false;
+    strip.replaceChildren(el('div', 'alerts-empty', `Couldn't load alerts: ${e.message}`));
+    fact('alerts', 'Unavailable');
   }
 };
 if (self.alerts) draw(self.alerts);
@@ -481,6 +491,7 @@ const arrange = (notes) => {
   more.hidden = rows.length <= shown;
   more.querySelector('summary').textContent = `Show ${rows.length - shown} more`;
   feed.querySelector('.feed-empty').hidden = rows.length > 0;
+  if (rows.length) fact('latest', `${when(rows[0].dataset.t)} · ${rows[0].querySelector('.ev-title').textContent}`);
 };
 const loadFeed = async () => {
   try {
@@ -503,8 +514,12 @@ return () => {
 
 CONTENT = """<div class="cockpit">
 {{#with (worst data.[0])}}<div class="hero l{{level}}" data-level="{{level}}"><div class="ring"></div><div><div class="q">Is everything OK?</div>
-<div class="a">{{answer level}}</div><div class="why"></div></div></div>{{/with}}
-<div class="alerts"><div class="alerts-empty">Loading alerts…</div></div>
+<div class="a">{{answer level}}</div></div>
+<div class="facts"><div class="fact"><span class="k">Checks</span><span class="v">{{count @root.data.[0] 0}} of {{@root.data.[0].length}} OK</span></div>
+<div class="fact" data-fact="alerts"><span class="k">Alerts</span><span class="v">…</span></div>
+<div class="fact" data-fact="latest"><span class="k">Latest event</span><span class="v">{{#with @root.data.[1].[0]}}{{when t}} · {{title}}{{else}}None today{{/with}}</span></div>
+<div class="fact"><span class="k">Updated</span><span class="v">{{clock}}</span></div></div></div>{{/with}}
+<div class="alerts" hidden></div>
 <div class="cards">
 {{#each (ordered data.[0])}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
 <summary><div class="top"><span class="title">{{title}}</span><span class="pill">{{word level}}</span></div>
@@ -526,7 +541,7 @@ CONTENT = """<div class="cockpit">
 
 STYLES = f"""
 .cockpit {{ max-width: 1800px; margin: 0 auto; padding: 8px 4px 20px; container-type: inline-size; }}
-.hero {{ display: flex; align-items: center; gap: 22px; padding: 26px 28px; border-radius: 16px; margin-bottom: 18px; border: 1px solid rgba(255,255,255,0.08); }}
+.hero {{ display: flex; flex-wrap: wrap; align-items: center; gap: 22px; padding: 26px 28px; border-radius: 16px; margin-bottom: 18px; border: 1px solid rgba(255,255,255,0.08); }}
 .hero.l0 {{ background: radial-gradient(120% 140% at 0% 0%, rgba(12,163,12,0.30), rgba(12,163,12,0.04) 60%); }}
 .hero.l1 {{ background: radial-gradient(120% 140% at 0% 0%, rgba(250,178,25,0.28), rgba(250,178,25,0.04) 60%); }}
 .hero.l2 {{ background: radial-gradient(120% 140% at 0% 0%, rgba(208,59,59,0.34), rgba(208,59,59,0.05) 60%); }}
@@ -537,8 +552,12 @@ STYLES = f"""
 @keyframes glow {{ 50% {{ box-shadow: 0 0 6px rgba(208,59,59,0.2); }} }}
 .q {{ color: #c3c2b7; font-size: 14px; letter-spacing: .02em; }}
 .a {{ color: #f0efec; font-size: 26px; font-weight: 650; margin-top: 2px; }}
-.why {{ color: #c3c2b7; font-size: 13px; margin-top: 2px; }}
-.why:empty {{ display: none; }}
+.facts {{ margin-left: auto; display: flex; flex-wrap: wrap; gap: 14px 36px; }}
+.fact {{ display: flex; flex-direction: column; gap: 3px; min-width: 0; }}
+.fact .k {{ color: {MUTED}; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }}
+.fact .v {{ color: #f0efec; font-size: 15px; font-weight: 600; font-feature-settings: 'tnum'; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+.fact.l1 .v {{ color: {WARNING}; }}
+.fact.l2 .v {{ color: #ff8a8a; }}
 /* Ten cards fill rows of five or two evenly, so the column count follows the panel's width rather than fitting as many as it can */
 .cards {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }}
 @container (min-width: 1400px) {{ .cards {{ grid-template-columns: repeat(5, minmax(0, 1fr)); }} }}
@@ -590,7 +609,6 @@ details[open] .chev::after {{ content: 'Hide details ▴'; }}
 .open:hover {{ text-decoration: underline; }}
 .alerts {{ margin-bottom: 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.03); overflow: hidden; }}
 .alerts-empty {{ padding: 12px 20px; color: {MUTED}; font-size: 13px; }}
-.alerts-empty.ok::before {{ content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: {GOOD}; margin-right: 8px; vertical-align: 1px; }}
 .alerts-head {{ display: flex; justify-content: space-between; padding: 12px 20px 8px; color: #c3c2b7; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }}
 .muted {{ color: {MUTED}; }}
 .alert {{ display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid rgba(255,255,255,0.05); }}
