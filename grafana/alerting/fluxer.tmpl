@@ -2,6 +2,5 @@
 
 {{ define "fluxer.message" }}{{ range .Alerts }}{{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} **{{ or .Annotations.summary .Labels.alertname }}**
 {{ with .Annotations.description }}{{ . }}
-{{ end }}{{ with .Annotations.dashboard_url }}[Open the dashboard]({{ . }})
-{{ end }}
+{{ end }}[Open the alert]({{ .GeneratorURL }}){{ with .Annotations.dashboard_url }} · [Dashboard]({{ . }}){{ end }}{{ if eq .Status "firing" }} · [Silence]({{ .SilenceURL }}){{ end }}
 {{ end }}{{ end }}
