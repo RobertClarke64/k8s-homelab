@@ -1,0 +1,14 @@
+# The CloudNativePG clusters backed up to B2, as namespace/cluster. One is restored each week, taking turns by week number
+clusters:
+  - geopulse/geopulse-cluster
+  - immich/immich-cluster
+  - infisical/infisical-cluster
+  - lubelogger/lubelogger-cluster
+  - monica/monica-cluster
+
+# Sunday morning, after the nightly backups
+schedule: "0 5 * * 0"
+
+# kubectl, jq and bash, matching the cluster's Kubernetes version
+# renovate: datasource=docker
+image: alpine/k8s:1.35.9

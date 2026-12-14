@@ -1,0 +1,5 @@
+apiVersion: v2
+name: restore-test
+description: Restores a Postgres cluster from its backups each week, to prove the backups work
+type: application
+version: 0.1.0

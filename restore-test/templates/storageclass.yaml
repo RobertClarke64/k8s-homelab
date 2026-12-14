@@ -1,0 +1,8 @@
+# Local disk for scratch clusters, deleted with their claims. The other storage classes keep volumes, which would pile up
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-path-scratch
+provisioner: cluster.local/local-path-provisioner
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
