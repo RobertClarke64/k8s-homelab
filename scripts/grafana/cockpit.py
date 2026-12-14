@@ -142,9 +142,13 @@ CARDS = [
          "if(days < 14, 'cert-manager should have renewed by now', 'cert-manager renews them at 15 days')", "certificates-clickhouse",
          f"SELECT (min(v) - toUnixTimestamp(now())) / 86400 AS days FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_ssl_earliest_cert_expiry' "
          f"AND Attributes['certificate'] != 'ignore' AND Value > 0 AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY Attributes['probe'])",
-         breakdown=items(f"SELECT d AS ord, formatDateTime(toDateTime(min(v)), '%e %b') AS label, concat(toString(count()), if(count() = 1, ' certificate', ' certificates'), ' · ', toString(d), ' days left') AS value, "
-                         f"multiIf(d < 7, 2, d < 14, 1, 0) AS level FROM (SELECT argMax(Value, TimeUnix) AS v, toUInt32(floor((v - toUnixTimestamp(now())) / 86400)) AS d FROM {T} WHERE {BB} AND MetricName = 'probe_ssl_earliest_cert_expiry' "
-                         f"AND Attributes['certificate'] != 'ignore' AND Value > 0 AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY Attributes['probe']) GROUP BY d")),
+         # One row per certificate, named by the names it covers, as in the certificate alert
+         breakdown=items(f"SELECT d AS ord, c.names AS label, concat(formatDateTime(toDateTime(min(e.v)), '%e %b'), ' · ', toString(d), ' days left · ', toString(count()), if(count() = 1, ' site', ' sites')) AS value, "
+                         f"multiIf(d < 7, 2, d < 14, 1, 0) AS level, toUInt32(floor((min(e.v) - toUnixTimestamp(now())) / 86400)) AS d FROM "
+                         f"(SELECT Attributes['probe'] AS probe, argMax(Value, TimeUnix) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_ssl_earliest_cert_expiry' "
+                         f"AND Attributes['certificate'] != 'ignore' AND Value > 0 AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY probe) AS e INNER JOIN "
+                         f"(SELECT Attributes['probe'] AS probe, argMax(Attributes['subjectalternative'], TimeUnix) AS names FROM {T} WHERE {BB} AND MetricName = 'probe_ssl_last_chain_info' "
+                         f"AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY probe) AS c USING (probe) GROUP BY label")),
     card("router", "Dream Router", "if(mem > 0.9, 1, 0)", "concat('Memory ', toString(round(mem * 100)), '%')",
          "concat('CPU ', toString(round(cpu * 100)), '% · ', toString(clients), ' clients')", "unifi-clickhouse",
          f"SELECT argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_memory_utilization_ratio') AS mem, argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_cpu_utilization_ratio') AS cpu, "
