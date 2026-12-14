@@ -60,8 +60,8 @@ custom:
     name: alloy
   # Public addresses probed for the uptime dashboard. Any reply short of a server error counts as up
   uptimeProbes:
-    - name: amp
-      url: https://amp.robertclarke.co.uk
+    # - name: amp
+    #   url: https://amp.robertclarke.co.uk
     - name: argo
       url: https://argo.robertclarke.co.uk
     - name: bar
@@ -94,8 +94,8 @@ custom:
       url: https://lidarr.robertclarke.co.uk
     - name: lubelogger
       url: https://lubelogger.robertclarke.co.uk
-    - name: mc
-      url: https://mc.robertclarke.co.uk
+    # - name: mc
+    #   url: https://mc.robertclarke.co.uk
     - name: pdf
       url: https://pdf.robertclarke.co.uk
     - name: people
@@ -116,8 +116,6 @@ custom:
       url: https://robertclarke.co.uk
     - name: seerr
       url: https://seerr.robertclarke.co.uk
-    - name: slskd
-      url: https://slskd.robertclarke.co.uk
     - name: sonarr
       url: https://sonarr.robertclarke.co.uk
     - name: sonobarr
