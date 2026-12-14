@@ -55,7 +55,7 @@
     ],
     "for": "0s",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "critical"
     },
@@ -121,7 +121,7 @@
     ],
     "for": "1h",
     "noDataState": "Alerting",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },

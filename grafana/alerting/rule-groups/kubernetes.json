@@ -55,7 +55,7 @@
     ],
     "for": "5m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "critical"
     },
@@ -121,7 +121,7 @@
     ],
     "for": "15m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -187,7 +187,7 @@
     ],
     "for": "10m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -253,7 +253,7 @@
     ],
     "for": "15m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -319,7 +319,7 @@
     ],
     "for": "15m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -385,7 +385,7 @@
     ],
     "for": "30m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -451,7 +451,7 @@
     ],
     "for": "30m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -517,7 +517,7 @@
     ],
     "for": "0s",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -583,7 +583,7 @@
     ],
     "for": "10m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -649,7 +649,7 @@
     ],
     "for": "15m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -714,7 +714,7 @@
     ],
     "for": "15m",
     "noDataState": "OK",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "warning"
     },
@@ -779,7 +779,7 @@
     ],
     "for": "5m",
     "noDataState": "Alerting",
-    "execErrState": "Alerting",
+    "execErrState": "KeepLast",
     "labels": {
       "severity": "critical"
     },

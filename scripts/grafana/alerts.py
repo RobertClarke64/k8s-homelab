@@ -17,10 +17,11 @@ def threshold(op, value):
                       "conditions": [{"evaluator": {"type": op, "params": [value]}}]}}
 
 def rule(uid, title, sql, op, value, summary, description, severity, wait="5m", no_data="OK", dashboard=None):
-    """Rules whose queries return rows only for problems keep no_data OK, so an empty result means all is well. Query errors
-    alert, so a broken pipeline isn't silent."""
+    """Rules whose queries return rows only for problems keep no_data OK, so an empty result means all is well. A query error
+    keeps the rule's last state: a ClickHouse restart would otherwise fire every rule with no wait, with no labels or values
+    to say what's wrong. A pipeline that stays broken stops the heartbeat, which healthchecks.io notices."""
     r = {"uid": uid, "title": title, "condition": "B", "data": [query(sql), threshold(op, value)], "for": wait,
-         "noDataState": no_data, "execErrState": "Alerting", "labels": {"severity": severity},
+         "noDataState": no_data, "execErrState": "KeepLast", "labels": {"severity": severity},
          "annotations": {"summary": summary, "description": description}}
     if dashboard:
         # Grafana's own dashboard link needs a panel ID too, which changes whenever a dashboard is regenerated
