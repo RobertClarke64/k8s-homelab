@@ -1,5 +1,5 @@
 """Generates the homelab cockpit: one card per question worth asking when something feels off, each linking to its detailed dashboard."""
-import os, sys
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from style import *
 
@@ -173,9 +173,13 @@ CARDS = [
 ]
 CARDS_SQL = " UNION ALL ".join(CARDS)
 
-HELPERS = r"""
+# The banner's answer for each level, used by the template and again by the alerts strip when an alert raises the level
+ANSWERS = ["Yes, all good", "Mostly, a few things to look at", "No, something needs attention"]
+
+HELPERS = f"const answers = {json.dumps(ANSWERS)};" + r"""
 const hb = context.handlebars;
 hb.registerHelper('word', (l) => ['OK', 'Check', 'Problem'][l] || '?');
+hb.registerHelper('answer', (l) => answers[l]);
 // An object rather than a number, because Handlebars' with skips its block for 0
 hb.registerHelper('worst', (rows) => ({ level: Math.max(0, ...(rows || []).map((r) => r.level)) }));
 hb.registerHelper('count', (rows, l) => (rows || []).filter((r) => r.level === l).length);
@@ -228,9 +232,11 @@ cards.forEach((d) => d.addEventListener('toggle', onToggle));
 """
 
 # Firing alerts, fetched from Grafana's Alertmanager with the viewer's own session, each with buttons to silence it. The
-# last list is kept on this, which persists between renders, so a refresh doesn't flash "Loading"
-ALERTS = r"""
+# last list is kept on this, which persists between renders, so a refresh doesn't flash "Loading". A firing alert raises
+# the banner too: a critical one to a problem, any other to a look
+ALERTS = f"const answers = {json.dumps(ANSWERS)};" + r"""
 const strip = context.element.querySelector('.alerts');
+const hero = context.element.querySelector('.hero');
 const api = '/api/alertmanager/grafana/api/v2';
 const { notifySuccess, notifyError } = context.grafana;
 const self = this;
@@ -281,9 +287,19 @@ const silence = (a, until) => act('silence', 'Silenced', async () => {
 });
 const unsilence = (a) => act('unsilence', 'Unsilenced', () => Promise.all(a.status.silencedBy.map((id) => call('DELETE', `${api}/silence/${id}`))));
 
+const banner = (active) => {
+  if (!hero) return;
+  const level = Math.max(+hero.dataset.level, ...active.map((a) => (a.labels.severity === 'critical' ? 2 : 1)));
+  hero.className = `hero l${level}`;
+  hero.querySelector('.a').textContent = answers[level];
+  hero.querySelector('.why').textContent = active.length ? `${active.length} alert${active.length === 1 ? '' : 's'} firing` : '';
+};
+
 const draw = ({ alerts, ends }) => {
   if (!alive || !strip) return;
-  const firing = alerts.filter((a) => a.status.state !== 'suppressed').length;
+  const active = alerts.filter((a) => a.status.state !== 'suppressed');
+  const firing = active.length;
+  banner(active);
   if (!alerts.length) {
     strip.replaceChildren(el('div', 'alerts-empty ok', 'No alerts firing'));
     return;
@@ -348,8 +364,8 @@ return () => {
 """
 
 CONTENT = """<div class="cockpit">
-{{#with (worst data)}}<div class="hero l{{level}}"><div class="ring"></div><div><div class="q">Is everything OK?</div>
-<div class="a">{{#if (eq level 0)}}Yes, all good{{else}}{{#if (eq level 1)}}Mostly, a few things to look at{{else}}No, something needs attention{{/if}}{{/if}}</div></div></div>{{/with}}
+{{#with (worst data)}}<div class="hero l{{level}}" data-level="{{level}}"><div class="ring"></div><div><div class="q">Is everything OK?</div>
+<div class="a">{{answer level}}</div><div class="why"></div></div></div>{{/with}}
 <div class="alerts"><div class="alerts-empty">Loading alerts…</div></div>
 <div class="cards">
 {{#each (ordered data)}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
@@ -378,6 +394,8 @@ STYLES = f"""
 @keyframes glow {{ 50% {{ box-shadow: 0 0 6px rgba(208,59,59,0.2); }} }}
 .q {{ color: #c3c2b7; font-size: 14px; letter-spacing: .02em; }}
 .a {{ color: #f0efec; font-size: 26px; font-weight: 650; margin-top: 2px; }}
+.why {{ color: #c3c2b7; font-size: 13px; margin-top: 2px; }}
+.why:empty {{ display: none; }}
 .cards {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }}
 .card {{ border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-left-width: 4px; }}
 .card.l0 {{ border-left-color: {GOOD}; }}
