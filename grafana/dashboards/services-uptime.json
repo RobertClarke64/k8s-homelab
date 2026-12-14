@@ -376,7 +376,7 @@
       "id": 6,
       "type": "stat",
       "title": "Certificate expires in",
-      "description": "The soonest-expiring TLS certificate. cert-manager renews 30 days ahead",
+      "description": "The soonest-expiring TLS certificate. cert-manager renews when a third of its lifetime is left, 15 days for Let's Encrypt's 45-day certificates",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "${datasource}"

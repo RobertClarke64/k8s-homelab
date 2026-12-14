@@ -32,7 +32,7 @@ hero(b, "Typical response", f"SELECT median(seconds) FROM ({NOW}) WHERE up = 1",
 hero(b, "Slowest response", f"SELECT max(seconds) FROM ({NOW}) WHERE up = 1", "s", 16, y, thresholds=status_steps(1, 5),
      desc="The slowest service that is up")
 hero(b, "Certificate expires in", f"SELECT min(expiry) - toUnixTimestamp($__toTime) FROM ({NOW}) WHERE expiry > 0", "s", 20, y, background=True,
-     thresholds=steps((None, CRITICAL), (7 * DAY, WARNING), (14 * DAY, GOOD)), desc="The soonest-expiring TLS certificate. cert-manager renews 30 days ahead")
+     thresholds=steps((None, CRITICAL), (7 * DAY, WARNING), (14 * DAY, GOOD)), desc="The soonest-expiring TLS certificate. cert-manager renews when a third of its lifetime is left, 15 days for Let's Encrypt's 45-day certificates")
 y += 4
 
 strip(b, "Up or down", f"SELECT $__timeInterval(TimeUnix) AS t, {PROBE} AS g, min(Value) AS value FROM {TABLE} WHERE {metric('probe_success')} "

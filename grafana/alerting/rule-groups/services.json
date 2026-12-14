@@ -127,7 +127,7 @@
     },
     "annotations": {
       "summary": "The certificate for {{ $labels.certificate }} expires in {{ printf \"%.0f\" $values.A.Value }} days",
-      "description": "cert-manager normally renews 30 days ahead, so a certificate this close to expiry means renewal is failing.",
+      "description": "cert-manager renews when a third of a certificate's lifetime is left, 15 days for Let's Encrypt's 45-day certificates, so one this close to expiry means renewal is failing. `kubectl describe certificate -A` shows why.",
       "dashboard_url": "https://grafana.robertclarke.co.uk/d/services-uptime"
     }
   }

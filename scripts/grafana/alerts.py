@@ -46,7 +46,8 @@ GROUPS = {
              "WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_ssl_last_chain_info' AND TimeUnix > now() - INTERVAL 10 MINUTE "
              "GROUP BY probe) AS c USING (probe) GROUP BY certificate",
              "lt", 14, "The certificate for {{ $labels.certificate }} expires in {{ printf \"%.0f\" $values.A.Value }} days",
-             "cert-manager normally renews 30 days ahead, so a certificate this close to expiry means renewal is failing.", "warning", wait="1h",
+             "cert-manager renews when a third of a certificate's lifetime is left, 15 days for Let's Encrypt's 45-day certificates, "
+             "so one this close to expiry means renewal is failing. `kubectl describe certificate -A` shows why.", "warning", wait="1h",
              no_data="Alerting", dashboard="services-uptime"),
     ],
     "kubernetes": [
