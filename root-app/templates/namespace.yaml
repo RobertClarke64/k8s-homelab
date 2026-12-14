@@ -1,13 +1,19 @@
+{{- /* Apps can share a namespace, so each one is created once */}}
+{{- $created := dict }}
 {{ range $key, $value := .Values.applications }}
+{{- $namespace := $value.namespace | default $key }}
+{{- if not (hasKey $created $namespace) }}
+{{- $_ := set $created $namespace true }}
 ---
 apiVersion: v1
 kind: Namespace
 metadata:
   labels:
-    kubernetes.io/metadata.name: {{ $value.namespace | default $key}}
-    name: {{ $value.namespace | default $key}}
+    kubernetes.io/metadata.name: {{ $namespace }}
+    name: {{ $namespace }}
     {{- with $value.extraNamespaceLabels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
-  name: {{ $value.namespace | default $key}}
+  name: {{ $namespace }}
+{{- end }}
 {{ end }}

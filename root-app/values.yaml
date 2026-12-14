@@ -19,6 +19,15 @@ applications:
     targetRevision: 0.29.2
     extraSyncOptions:
       - ServerSideApply=true
+  # Backs up the CloudNativePG clusters to object storage. It has to run in the operator's namespace
+  cnpg-barman-cloud:
+    namespace: cnpg
+    # renovate: datasource=helm
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: plugin-barman-cloud
+    targetRevision: 0.9.0
+    extraSyncOptions:
+      - ServerSideApply=true
   convertx: {}
   csi-driver-nfs:
     # renovate: datasource=helm
