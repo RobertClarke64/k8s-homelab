@@ -209,9 +209,19 @@ FEED = [
           f"SELECT r.ns AS ns, r.rs AS rs, r.created AS created, o.deployment AS deployment FROM (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, max(Value) AS created FROM {T} WHERE {KSM} AND MetricName = 'kube_replicaset_created' "
           f"AND {NOW} GROUP BY ns, rs HAVING created > toUnixTimestamp(now() - INTERVAL 1 DAY)) AS r LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, "
           f"any(Attributes['owner_name']) AS deployment FROM {T} WHERE {KSM} AND MetricName = 'kube_replicaset_owner' AND {NOW} GROUP BY ns, rs) AS o USING (ns, rs)"),
-    event("toUnixTimestamp(Timestamp) * 1000", "Sync", "LogAttributes['name']", "replaceRegexpAll(LogAttributes['msg'], '([0-9a-f]{7})[0-9a-f]{33}', '\\\\1')",
-          "position(LogAttributes['msg'], 'succeeded') = 0", CHANGES,
-          f"SELECT * FROM {EVENTS} AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted'"),
+    # Deploying often syncs one app many times in a row, so an app's syncs less than an hour apart share a row, which opens the
+    # whole run on the changes dashboard
+    event("last * 1000", "Sync", "app",
+          "if(n = 1, replaceRegexpAll(latest, '([0-9a-f]{7})[0-9a-f]{33}', '\\\\1'), concat(toString(n), ' syncs over ', "
+          "if(last - first < 3600, concat(toString(greatest(1, intDiv(last - first, 60))), ' min'), concat(toString(round((last - first) / 3600, 1)), ' h')), "
+          "if(failed > 0, concat(' · ', toString(failed), ' failed'), ''), if(sha = '', '', concat(' · latest ', substring(sha, 1, 7)))))",
+          "failed > 0",
+          "concat('/d/k8s-changes-clickhouse?from=', toString(first * 1000 - 1800000), '&to=', toString(last * 1000 + 1800000))",
+          f"SELECT app, max(ts) AS last, min(ts) AS first, count() AS n, countIf(position(msg, 'succeeded') = 0) AS failed, argMax(msg, ts) AS latest, "
+          f"extract(latest, '[0-9a-f]{{40}}') AS sha FROM (SELECT app, ts, msg, sum(starts) OVER (PARTITION BY app ORDER BY ts ROWS UNBOUNDED PRECEDING) AS run FROM "
+          f"(SELECT app, ts, msg, if(ts - lagInFrame(ts, 1, 0) OVER (PARTITION BY app ORDER BY ts ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) > 3600, 1, 0) AS starts FROM "
+          f"(SELECT LogAttributes['name'] AS app, toUnixTimestamp(Timestamp) AS ts, LogAttributes['msg'] AS msg FROM {EVENTS} "
+          f"AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted'))) GROUP BY app, run"),
     event("toUnixTimestamp(t) * 1000", "Restart", "concat(ns, '/', pod)", "concat(container, ' restarted', if(n > 1, concat(' ', toString(n), ' times'), ''))", 1,
           "concat('/d/k8s-workloads-clickhouse?var-namespace=', encodeURLComponent(ns))",
           f"SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM "
@@ -241,8 +251,8 @@ hb.registerHelper('word', (l) => ['OK', 'Check', 'Problem'][l] || '?');
 hb.registerHelper('answer', (l) => answers[l]);
 const when = (t) => new Date(+t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 hb.registerHelper('when', when);
-// A dashboard link opened on the half hour either side of a time
-const around = (link, t) => `${link}${link.includes('?') ? '&' : '?'}from=${+t - 18e5}&to=${+t + 18e5}`;
+// A dashboard link opened on the half hour either side of a time, unless it has its own time range
+const around = (link, t) => (link.includes('from=') ? link : `${link}${link.includes('?') ? '&' : '?'}from=${+t - 18e5}&to=${+t + 18e5}`);
 hb.registerHelper('around', around);
 // An object rather than a number, because Handlebars' with skips its block for 0
 hb.registerHelper('worst', (rows) => ({ level: Math.max(0, ...(rows || []).map((r) => r.level)) }));
