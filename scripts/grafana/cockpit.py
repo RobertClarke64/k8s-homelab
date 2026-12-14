@@ -33,13 +33,20 @@ CARDS = [
          f"(SELECT countIf(v = 1) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE {KSM} AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] = 'Running' AND {NOW} GROUP BY Attributes['namespace'], Attributes['pod'])) AS running, "
          f"(SELECT countIf(h != 'Healthy' OR s != 'Synced') FROM (SELECT argMax(Attributes['health_status'], TimeUnix) AS h, argMax(Attributes['sync_status'], TimeUnix) AS s FROM {T} WHERE MetricName = 'argocd_app_info' AND {NOW} GROUP BY Attributes['name'])) AS apps_bad, "
          f"(SELECT uniqExact(Attributes['name']) FROM {T} WHERE MetricName = 'argocd_app_info' AND {NOW}) AS apps"),
-    card("backups", "Backups", "if(ha_days > 2 OR pg_failing > 0, 1, 0)",
-         "if(ha_days > 2 OR pg_failing > 0, 'Falling behind', 'Recent')",
-         "concat('Home Assistant ', if(ha_days < 1, concat(toString(round(ha_days * 24)), ' h ago'), concat(toString(round(ha_days)), ' days ago')), ' · Postgres archiving ', if(pg_failing > 0, concat('failing for ', toString(pg_failing)), concat('OK for ', toString(pg_total), ' clusters')))",
+    card("ha-backup", "Home Assistant backups", "if(ha_days > 2, 1, 0)",
+         "if(ha_days < 1, concat(toString(round(ha_days * 24)), ' h ago'), concat(toString(round(ha_days)), ' days ago'))",
+         "if(ha_days > 2, 'Automatic backups are failing; Settings → System → Logs says why', 'Last automatic backup copied to the NAS')",
          "ha-health-clickhouse",
-         f"SELECT (SELECT (toUnixTimestamp(now()) - argMax(Value, TimeUnix)) / 86400 FROM {T} WHERE {HA} AND MetricName = 'hass_sensor_timestamp_seconds' AND Attributes['entity'] = 'sensor.backup_last_successful_automatic_backup' AND {NOW}) AS ha_days, "
-         f"(SELECT countIf(f >= 0 AND f < a) FROM (SELECT argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY Attributes['namespace'])) AS pg_failing, "
-         f"(SELECT uniqExact(Attributes['namespace']) FROM {T} WHERE MetricName = 'cnpg_collector_up' AND {NOW}) AS pg_total"),
+         f"SELECT (toUnixTimestamp(now()) - argMax(Value, TimeUnix)) / 86400 AS ha_days FROM {T} WHERE {HA} AND MetricName = 'hass_sensor_timestamp_seconds' "
+         f"AND Attributes['entity'] = 'sensor.backup_last_successful_automatic_backup' AND {NOW}"),
+    card("pg-backup", "Postgres backups", "if(failing > 0, 1, 0)",
+         "if(failing > 0, concat(toString(failing), ' failing'), 'Archiving')",
+         "if(failing > 0, concat('WAL archiving is failing for ', arrayStringConcat(names, ', ')), concat('WAL archiving is working for all ', toString(total), ' clusters'))",
+         "postgres-clickhouse",
+         f"SELECT countIf(f >= 0 AND f < a) AS failing, groupArrayIf(ns, f >= 0 AND f < a) AS names, count() AS total FROM (SELECT Attributes['namespace'] AS ns, "
+         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, "
+         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
+         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)"),
     card("storage", "Storage", "multiIf(smart_bad > 0, 2, fullest > 0.85 OR hottest > 50, 1, 0)",
          "multiIf(smart_bad > 0, concat(toString(smart_bad), ' disk(s) failing'), fullest > 0.85, concat('A disk is ', toString(round(fullest * 100)), '% full'), hottest > 50, concat('A disk is at ', toString(round(hottest)), '°C'), 'Healthy')",
          "concat('Fullest node disk ', toString(round(fullest * 100)), '% · NAS ', formatReadableSize(nas_free), ' free · ', toString(smart_total), ' disks pass SMART')",
@@ -78,7 +85,7 @@ hb.registerHelper('word', (l) => ['OK', 'Check', 'Problem'][l] || '?');
 hb.registerHelper('worst', (rows) => ({ level: Math.max(0, ...(rows || []).map((r) => r.level)) }));
 hb.registerHelper('count', (rows, l) => (rows || []).filter((r) => r.level === l).length);
 hb.registerHelper('ordered', (rows) => {
-  const order = ['services', 'vpn', 'kubernetes', 'backups', 'storage', 'internet', 'certificates', 'router', 'telemetry'];
+  const order = ['services', 'vpn', 'kubernetes', 'ha-backup', 'pg-backup', 'storage', 'internet', 'certificates', 'router', 'telemetry'];
   return [...(rows || [])].sort((a, b) => b.level - a.level || order.indexOf(a.key) - order.indexOf(b.key));
 });
 """
