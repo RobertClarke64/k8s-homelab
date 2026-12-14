@@ -41,3 +41,77 @@ tandoor-recipes:
             storageClass: unraid-nfs-named
           walStorage:
             storageClass: unraid-nfs-named
+
+# Tandoor's database, moving here from the one TrueCharts creates so that it's backed up like the others. It's created by
+# importing the TrueCharts database over TLS, which happens once, when the cluster is first created
+cluster:
+  mode: recovery
+  recovery:
+    method: import
+    import:
+      type: microservice
+      databases:
+        - recipes
+      source:
+        host: tandoor-tandoor-recipes-cnpg-main-rw.tandoor.svc
+        username: recipes
+        database: recipes
+        sslMode: verify-full
+        passwordSecret:
+          name: tandoor-tandoor-recipes-cnpg-main-user
+          key: password
+        sslRootCertSecret:
+          name: tandoor-tandoor-recipes-cnpg-main-ca
+          key: ca.crt
+  cluster:
+    # Creates a PodMonitor for the database. Nothing evaluates PrometheusRules here, so skip those
+    monitoring:
+      enabled: true
+      prometheusRule:
+        enabled: false
+    instances: 1
+    storage:
+      storageClass: unraid-nfs-named
+      size: 8Gi
+    # Imported databases are named after this, and owned by a user of the same name
+    initdb:
+      database: recipes
+  # Backed up to Backblaze B2 by the Barman Cloud plugin: WAL as it's written and a base backup every night, kept for 30
+  # days. Each cluster gets its own folder under cnpg/ in the bucket
+  backups:
+    enabled: true
+    method: plugin
+    pluginConfiguration:
+      name: barman-cloud.cloudnative-pg.io
+    objectStore:
+      # Argo CD treats Helm hooks as temporary, so the ObjectStore is an ordinary resource, created before the cluster
+      helmHook: false
+      annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    endpointURL: https://s3.eu-central-003.backblazeb2.com
+    destinationPath: s3://rob-homelab-backups/cnpg
+    secret:
+      create: false
+      name: cnpg-backups
+    # The bucket's default encryption applies
+    wal:
+      encryption: ""
+    data:
+      encryption: ""
+    instanceSidecarConfiguration:
+      env:
+        - name: AWS_DEFAULT_REGION
+          value: eu-central-003
+        # Recent boto3 sends checksum headers that not every S3-compatible store accepts
+        - name: AWS_REQUEST_CHECKSUM_CALCULATION
+          value: when_required
+        - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+          value: when_required
+    scheduledBackups:
+      - name: daily
+        schedule: "0 0 3 * * *"
+        backupOwnerReference: self
+        method: plugin
+        pluginConfiguration:
+          name: barman-cloud.cloudnative-pg.io
+    retentionPolicy: 30d
