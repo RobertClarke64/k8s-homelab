@@ -1,0 +1,152 @@
+{
+  "uid": "service-map",
+  "title": "Services / Service map",
+  "description": "A live map of requests through the gateway to each app and where it runs, from the gateway's access logs and kube-state-metrics",
+  "tags": [
+    "services",
+    "gateway",
+    "clickhouse"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-clickhouse-datasource",
+        "current": {
+          "text": "clickhouse",
+          "value": "clickhouse"
+        },
+        "hide": 0
+      },
+      {
+        "name": "probes",
+        "label": "Uptime probes",
+        "type": "custom",
+        "query": "hidden,shown",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "hidden",
+          "value": "hidden"
+        },
+        "options": [
+          {
+            "text": "hidden",
+            "value": "hidden",
+            "selected": true
+          },
+          {
+            "text": "shown",
+            "value": "shown",
+            "selected": false
+          }
+        ],
+        "description": "Show the requests Alloy's uptime probes make, which reach every app once a minute"
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "nodeGraph",
+      "title": "Service map",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 26
+      },
+      "description": "Requests through the gateway in the time range: where they come from, which app they reach, and where it runs. Edge thickness follows request rate; each app's ring shows the share answered without a server error",
+      "targets": [
+        {
+          "refId": "nodes",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT concat('src:', source) AS id, source AS title, 'source' AS subtitle, concat(toString(round(count() / greatest(dateDiff('second', $__fromTime, $__toTime), 1) * 60, 1)), ' req/min') AS mainstat, concat(toString(uniqExact(app)), ' apps') AS secondarystat, toFloat64(1) AS arc__ok, toFloat64(0) AS arc__errors FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) GROUP BY source UNION ALL SELECT 'gateway' AS id, 'Gateway' AS title, 'kgateway' AS subtitle, concat(toString(round(count() / greatest(dateDiff('second', $__fromTime, $__toTime), 1) * 60, 1)), ' req/min') AS mainstat, concat(toString(round(quantile(0.95)(ms))), ' ms p95') AS secondarystat, toFloat64(countIf(code < 500) / count()) AS arc__ok, toFloat64(countIf(code >= 500) / count()) AS arc__errors FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) UNION ALL SELECT concat('app:', app) AS id, app AS title, any(multiIf(app = 'thinkcentre', 'ThinkCentre', app = 'homeassistant', 'Home Assistant box', ns = 'zimaboard', 'Zimaboard', 'cluster')) AS subtitle, concat(toString(round(count() / greatest(dateDiff('second', $__fromTime, $__toTime), 1) * 60, 1)), ' req/min') AS mainstat, concat(toString(round(quantile(0.95)(ms))), ' ms p95') AS secondarystat, toFloat64(countIf(code < 500) / count()) AS arc__ok, toFloat64(countIf(code >= 500) / count()) AS arc__errors FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) GROUP BY app UNION ALL SELECT concat('host:', node) AS id, node AS title, 'Kubernetes node' AS subtitle, concat(toString(sum(pods)), ' pods') AS mainstat, '' AS secondarystat, toFloat64(1) AS arc__ok, toFloat64(0) AS arc__errors FROM (SELECT Attributes['namespace'] AS ns, Attributes['node'] AS node, uniqExact(Attributes['pod']) AS pods FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, node) WHERE ns IN (SELECT ns FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%'))) GROUP BY node UNION ALL SELECT concat('host:', h) AS id, h AS title, 'outside the cluster' AS subtitle, '' AS mainstat, '' AS secondarystat, toFloat64(1) AS arc__ok, toFloat64(0) AS arc__errors FROM (SELECT DISTINCT multiIf(app = 'thinkcentre', 'ThinkCentre', app = 'homeassistant', 'Home Assistant box', ns = 'zimaboard', 'Zimaboard', 'cluster') AS h FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) WHERE ns = 'zimaboard') UNION ALL SELECT concat('pg:', ns) AS id, concat(ns, ' Postgres') AS title, 'CloudNativePG' AS subtitle, '' AS mainstat, '' AS secondarystat, toFloat64(1) AS arc__ok, toFloat64(0) AS arc__errors FROM (SELECT DISTINCT Attributes['namespace'] AS ns FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime) WHERE ns IN (SELECT ns FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')))"
+        },
+        {
+          "refId": "edges",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT concat(source, '>gateway') AS id, concat('src:', source) AS source, 'gateway' AS target, concat(toString(round(count() / greatest(dateDiff('second', $__fromTime, $__toTime), 1) * 60, 1)), ' req/min') AS mainstat, toFloat64(least(1 + log2(count() / greatest(dateDiff('second', $__fromTime, $__toTime), 1) * 60 + 1), 8)) AS thickness FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) GROUP BY source UNION ALL SELECT concat('gateway>', app) AS id, 'gateway' AS source, concat('app:', app) AS target, concat(toString(round(count() / greatest(dateDiff('second', $__fromTime, $__toTime), 1) * 60, 1)), ' req/min') AS mainstat, toFloat64(least(1 + log2(count() / greatest(dateDiff('second', $__fromTime, $__toTime), 1) * 60 + 1), 8)) AS thickness FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) GROUP BY app UNION ALL SELECT concat(a.app, '>', p.node) AS id, concat('app:', a.app) AS source, concat('host:', p.node) AS target, concat(toString(p.pods), ' pods') AS mainstat, toFloat64(1) AS thickness FROM (SELECT DISTINCT app, ns FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) WHERE ns != 'zimaboard') AS a INNER JOIN (SELECT Attributes['namespace'] AS ns, Attributes['node'] AS node, uniqExact(Attributes['pod']) AS pods FROM default.otel_metrics_gauge WHERE ServiceName = 'kube-state-metrics' AND MetricName = 'kube_pod_info' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY ns, node) AS p ON p.ns = a.ns UNION ALL SELECT concat(app, '>host') AS id, concat('app:', app) AS source, concat('host:', host) AS target, '' AS mainstat, toFloat64(1) AS thickness FROM (SELECT DISTINCT app, multiIf(app = 'thinkcentre', 'ThinkCentre', app = 'homeassistant', 'Home Assistant box', ns = 'zimaboard', 'Zimaboard', 'cluster') AS host FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) WHERE ns = 'zimaboard') UNION ALL SELECT concat(a.app, '>pg') AS id, concat('app:', a.app) AS source, concat('pg:', a.ns) AS target, '' AS mainstat, toFloat64(1) AS thickness FROM (SELECT DISTINCT app, ns FROM (SELECT multiIf(JSONExtractString(Body, 'user_agent') LIKE 'Blackbox Exporter%', 'Uptime probes', NOT isIPv4String(JSONExtractString(Body, 'client')), 'Unknown', isIPAddressInRange(JSONExtractString(Body, 'client'), '10.0.0.0/8'), 'Cluster', isIPAddressInRange(JSONExtractString(Body, 'client'), '192.168.0.0/16') OR isIPAddressInRange(JSONExtractString(Body, 'client'), '172.16.0.0/12'), 'Home network', 'Internet') AS source, splitByChar('_', JSONExtractString(Body, 'backendCluster'))[2] AS ns, if(ns = 'zimaboard', splitByChar('_', JSONExtractString(Body, 'backendCluster'))[3], ns) AS app, JSONExtractUInt(Body, 'response_code') AS code, JSONExtractFloat(Body, 'total_duration') AS ms FROM default.otel_logs WHERE LogAttributes['job'] = 'kgateway-system/kgateway-proxy' AND isValidJSON(Body) AND JSONHas(Body, 'client') AND $__timeFilter(Timestamp) AND JSONExtractString(Body, 'backendCluster') != '' AND ('${probes}' = 'shown' OR JSONExtractString(Body, 'user_agent') NOT LIKE 'Blackbox Exporter%')) WHERE ns != 'zimaboard') AS a INNER JOIN (SELECT DISTINCT Attributes['namespace'] AS ns FROM default.otel_metrics_gauge WHERE MetricName = 'cnpg_collector_up' AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime) AS g ON g.ns = a.ns"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "arc__ok"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0ca30c"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "answered"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "arc__errors"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d03b3b"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "server errors"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "layoutAlgorithm": "layered",
+        "zoomMode": "cooperative",
+        "nodes": {},
+        "edges": {}
+      }
+    }
+  ]
+}

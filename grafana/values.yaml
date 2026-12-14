@@ -145,6 +145,9 @@ dashboards:
   services-uptime:
     folder: Services
     file: dashboards/services-uptime.json
+  services-service-map:
+    folder: Services
+    file: dashboards/services-service-map.json
   security-public-traffic:
     folder: Security
     file: dashboards/security-public-traffic.json
