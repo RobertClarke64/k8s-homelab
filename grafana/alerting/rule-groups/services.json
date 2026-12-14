@@ -86,7 +86,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT (min(Value) - toUnixTimestamp(now())) / 86400 AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_ssl_earliest_cert_expiry' AND TimeUnix > now() - INTERVAL 10 MINUTE",
+          "rawSql": "SELECT (min(Value) - toUnixTimestamp(now())) / 86400 AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore' AND TimeUnix > now() - INTERVAL 10 MINUTE",
           "intervalMs": 60000,
           "maxDataPoints": 43200
         }

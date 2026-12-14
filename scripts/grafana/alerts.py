@@ -36,7 +36,7 @@ GROUPS = {
              "critical", wait="0s", dashboard="services-uptime"),
         rule("certificate-expiring", "Certificate expiring",
              "SELECT (min(Value) - toUnixTimestamp(now())) / 86400 AS value FROM " + T + " WHERE ServiceName LIKE 'integrations/blackbox/%' "
-             "AND MetricName = 'probe_ssl_earliest_cert_expiry' AND TimeUnix > now() - INTERVAL 10 MINUTE",
+             "AND MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore' AND TimeUnix > now() - INTERVAL 10 MINUTE",
              "lt", 14, "A TLS certificate expires in {{ printf \"%.0f\" $values.A.Value }} days",
              "cert-manager normally renews 30 days ahead, so a certificate this close to expiry means renewal is failing.", "warning", wait="1h",
              no_data="Alerting", dashboard="services-uptime"),

@@ -64,6 +64,8 @@ custom:
     name: vpn
     url: https://1.1.1.1/cdn-cgi/trace
     proxy: http://192.168.1.101:8118
+    # Cloudflare's certificate, not ours, so it stays out of the certificate alert and dashboard
+    certificate: ignore
   # Public addresses probed for the uptime dashboard. Any reply short of a server error counts as up
   uptimeProbes:
     # - name: amp

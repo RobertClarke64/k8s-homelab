@@ -229,6 +229,8 @@ prometheus.relabel "apiserver" {
 //
 // Requests each public address in the chart's uptimeProbes values, so a probe covers DNS, the gateway, TLS and the
 // app. Logins answer with redirects or 401/403, so any response short of a server error counts as up.
+// A probe with certificate: ignore in its values is left out of the certificate alert and dashboard, for sites whose
+// certificates aren't ours to renew.
 // ---------------------------------------------------------------------------
 prometheus.exporter.blackbox "uptime" {
 	config = `
@@ -250,10 +252,10 @@ modules:
 
 	targets = [
 {{- range .Values.custom.uptimeProbes }}
-		{"name" = {{ .name | quote }}, "address" = {{ .url | quote }}, "module" = "http_up", "probe" = {{ .name | quote }}},
+		{"name" = {{ .name | quote }}, "address" = {{ .url | quote }}, "module" = "http_up", "probe" = {{ .name | quote }}{{ with .certificate }}, "certificate" = {{ . | quote }}{{ end }}},
 {{- end }}
 {{- with .Values.custom.vpnProbe }}
-		{"name" = {{ .name | quote }}, "address" = {{ .url | quote }}, "module" = "http_via_vpn", "probe" = {{ .name | quote }}},
+		{"name" = {{ .name | quote }}, "address" = {{ .url | quote }}, "module" = "http_via_vpn", "probe" = {{ .name | quote }}{{ with .certificate }}, "certificate" = {{ . | quote }}{{ end }}},
 {{- end }}
 	]
 }

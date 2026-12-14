@@ -10,11 +10,11 @@ DAY = 86400
 def metric(m):
     return f"{BB} AND MetricName = '{m}'"
 
-# Latest reading of each probe
+# Latest reading of each probe. Probes marked certificate: ignore in Alloy's values have no expiry here: the certificate isn't ours
 NOW = (f"SELECT {PROBE} AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, "
        f"argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, "
        f"argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, "
-       f"argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry') AS expiry FROM {TABLE} WHERE {BB} "
+       f"argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM {TABLE} WHERE {BB} "
        f"AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') "
        f"AND {LATEST} GROUP BY probe")
 RANGE = (f"SELECT {PROBE} AS probe, avg(Value) AS availability, countIf(Value = 0) AS failed FROM {TABLE} WHERE {metric('probe_success')} "
@@ -56,7 +56,7 @@ y += 9
 
 b.table("Services",
         f"SELECT n.probe AS service, n.up AS status, n.code AS http, n.seconds AS response, r.availability AS availability, r.failed AS failed, "
-        f"(n.expiry - toUnixTimestamp($__toTime)) AS certificate FROM ({NOW}) AS n LEFT JOIN ({RANGE}) AS r USING (probe) ORDER BY n.up, r.availability, n.probe",
+        f"if(n.expiry > 0, n.expiry - toUnixTimestamp($__toTime), NULL) AS certificate FROM ({NOW}) AS n LEFT JOIN ({RANGE}) AS r USING (probe) ORDER BY n.up, r.availability, n.probe",
         0, y, w=24, h=14, desc="failed counts probe minutes that failed in the time range",
         overrides=[by_name("status", *status_cell({"1": ("up", GOOD), "0": ("down", CRITICAL)})),
                    by_name("response", *gauge_cell("s", 0, 1, status_steps(0.5, 2))),
