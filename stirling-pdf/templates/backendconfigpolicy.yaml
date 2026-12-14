@@ -1,0 +1,13 @@
+# Tomcat closes idle keep-alive connections after 60 seconds, Envoy only after an hour. When Envoy reuses one just as
+# Tomcat closes it, the request fails with a 503 (flag UC), so Envoy drops idle connections first
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: BackendConfigPolicy
+metadata:
+  name: stirling-pdf-idle-timeout
+spec:
+  targetRefs:
+    - kind: Service
+      name: stirling-pdf
+      group: ""
+  commonHttpProtocolOptions:
+    idleTimeout: 4s

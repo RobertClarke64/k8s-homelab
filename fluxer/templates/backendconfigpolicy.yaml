@@ -1,0 +1,14 @@
+# Fluxer closes idle keep-alive connections sooner than Envoy, which keeps them for an hour. When Envoy reuses one just as
+# Fluxer closes it, the request fails with a 503 (flag UC), so Envoy drops idle connections first. An open websocket
+# counts as active, so it isn't cut
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: BackendConfigPolicy
+metadata:
+  name: fluxer-ws-idle-timeout
+spec:
+  targetRefs:
+    - kind: Service
+      name: fluxer-ws
+      group: ""
+  commonHttpProtocolOptions:
+    idleTimeout: 4s
