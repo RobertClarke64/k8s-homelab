@@ -1,6 +1,5 @@
-# Replaces the operator's PodMonitor (enablePodMonitor) so the timeout can be raised. The database's volume
-# mounts with actimeo=0, so CNPG's pg_database query (pg_database_size) takes about 14 seconds, past the
-# default 10-second scrape timeout.
+# Replaces the cluster chart's PodMonitor, which can't set a timeout. The database's volume mounts with actimeo=0,
+# so CNPG's pg_database query (pg_database_size) takes 9 to 14 seconds, around the default 10-second scrape timeout.
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
@@ -8,7 +7,7 @@ metadata:
 spec:
   selector:
     matchLabels:
-      cnpg.io/cluster: tandoor-tandoor-recipes-cnpg-main
+      cnpg.io/cluster: tandoor-cluster
       cnpg.io/podRole: instance
   podMetricsEndpoints:
     - port: metrics

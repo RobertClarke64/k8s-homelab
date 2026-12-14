@@ -5,6 +5,7 @@ clusters:
   - infisical/infisical-cluster
   - lubelogger/lubelogger-cluster
   - monica/monica-cluster
+  - tandoor/tandoor-cluster
 
 # Sunday morning, after the nightly backups
 schedule: "0 5 * * 0"

@@ -29,7 +29,7 @@ tandoor-recipes:
                   name: tandoor
                   key: SECRET_KEY
                   expandObjectName: false
-              # The database below, rather than the one TrueCharts creates. The user, database name and port are the same
+              # The database below. The user, database name and port are TrueCharts' defaults
               POSTGRES_HOST:
                 secretKeyRef:
                   name: tandoor-cluster-app
@@ -41,52 +41,31 @@ tandoor-recipes:
                   key: password
                   expandObjectName: false
 
+  # The database is the cluster below, so TrueCharts' own, and its wait for it, are off. The user and database names in
+  # depconfig still apply
   dependencies:
     postgresql:
-      operator:
-        # Old data is on a bullseye image; move to 16 trixie before upgrading to 18.
-        pgVersion: 16
-        cluster:
-          instances: 1
-          storage:
-            storageClass: unraid-nfs-named
-          walStorage:
-            storageClass: unraid-nfs-named
+      enabled: false
 
-# Tandoor's database, moving here from the one TrueCharts creates so that it's backed up like the others. It's created by
-# importing the TrueCharts database over TLS, which happens once, when the cluster is first created
+# Tandoor's database, which replaced the one TrueCharts creates so that it's backed up like the others. It was created by
+# importing that database in recovery mode; that only happens when a cluster is first created, so it's standalone now
 cluster:
-  mode: recovery
-  recovery:
-    method: import
-    import:
-      type: microservice
-      databases:
-        - recipes
-      source:
-        host: tandoor-tandoor-recipes-cnpg-main-rw.tandoor.svc
-        username: recipes
-        database: recipes
-        sslMode: verify-full
-        passwordSecret:
-          name: tandoor-tandoor-recipes-cnpg-main-user
-          key: password
-        sslRootCertSecret:
-          name: tandoor-tandoor-recipes-cnpg-main-ca
-          key: ca.crt
   cluster:
-    # Creates a PodMonitor for the database. Nothing evaluates PrometheusRules here, so skip those
+    # Nothing evaluates PrometheusRules here, so skip those. The PodMonitor is templates/podmonitor.yaml, with a longer
+    # timeout
     monitoring:
       enabled: true
+      podMonitor:
+        enabled: false
       prometheusRule:
         enabled: false
     instances: 1
     storage:
       storageClass: unraid-nfs-named
       size: 8Gi
-    # Imported databases are named after this, and owned by a user of the same name
     initdb:
       database: recipes
+      owner: recipes
   # Backed up to Backblaze B2 by the Barman Cloud plugin: WAL as it's written and a base backup every night, kept for 30
   # days. Each cluster gets its own folder under cnpg/ in the bucket
   backups:
