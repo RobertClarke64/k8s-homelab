@@ -33,6 +33,28 @@ spec:
               name: grafana-fluxer
               key: WEBHOOK_URL
 ---
+# The dead man's switch: the heartbeat rule's notifications ping a healthchecks.io check, which alerts when they stop
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaContactPoint
+metadata:
+  name: healthchecks
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  name: Healthchecks
+  receivers:
+    - type: webhook
+      disableResolveMessage: true
+      settings:
+        httpMethod: POST
+      valuesFrom:
+        - targetPath: url
+          valueFrom:
+            secretKeyRef:
+              name: grafana-healthchecks
+              key: PING_URL
+---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaNotificationPolicy
 metadata:
@@ -50,3 +72,14 @@ spec:
     group_interval: 5m
     # Reminders while something stays broken
     repeat_interval: 4h
+    routes:
+      # The always-firing heartbeat goes only to healthchecks.io, every minute or two, so missed pings mean alerting has
+      # stopped
+      - receiver: Healthchecks
+        object_matchers:
+          - ["heartbeat", "=", "true"]
+        group_by:
+          - alertname
+        group_wait: 0s
+        group_interval: 1m
+        repeat_interval: 1m

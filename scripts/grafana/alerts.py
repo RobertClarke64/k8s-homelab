@@ -248,6 +248,20 @@ GROUPS = {
     ],
 }
 
+def heartbeat():
+    """A dead man's switch: fires for as long as metrics keep reaching ClickHouse, and its notifications ping healthchecks.io,
+    which raises the alarm when they stop. So a stalled Alloy, ClickHouse, Grafana or alerting pipeline gets noticed. A query
+    error or no data stops it rather than firing it, since silence is the signal."""
+    r = rule("heartbeat", "Heartbeat", "SELECT count() AS value FROM " + T + " WHERE TimeUnix > now() - INTERVAL 5 MINUTE",
+             "gt", 0, "Metrics are arriving and alerting is working",
+             "Always firing while all is well; its notifications go to healthchecks.io rather than Fluxer.", "none", wait="0s",
+             dashboard="observability-health-clickhouse")
+    r["execErrState"] = "OK"
+    r["labels"] = {"heartbeat": "true"}
+    return r
+
+GROUPS["heartbeat"] = [heartbeat()]
+
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)

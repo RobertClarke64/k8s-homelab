@@ -431,8 +431,9 @@ const draw = ({ alerts, ends }) => {
 
 const load = async () => {
   try {
+    // The heartbeat always fires, to tell healthchecks.io that alerting works, so it isn't a problem to show
     const alerts = (await call('GET', `${api}/alerts?active=true&silenced=true&inhibited=true`))
-      .filter((a) => a.status.state !== 'unprocessed')
+      .filter((a) => a.status.state !== 'unprocessed' && a.labels.heartbeat !== 'true')
       .sort((x, y) => rank(x) - rank(y) || new Date(x.startsAt) - new Date(y.startsAt));
     const ends = {};
     if (alerts.some((a) => a.status.state === 'suppressed')) {
@@ -468,6 +469,7 @@ const labelsOf = (text) => {
 };
 const alertRows = (notes) => notes
   .filter((n) => n.newState.startsWith('Alerting') || (n.prevState.startsWith('Alerting') && n.newState.startsWith('Normal')))
+  .filter((n) => labelsOf(n.text).heartbeat !== 'true')
   .map((n) => {
     const fired = n.newState.startsWith('Alerting');
     const { alertname, grafana_folder, severity, ...rest } = labelsOf(n.text);
