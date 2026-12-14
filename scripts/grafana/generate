@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Regenerates the ClickHouse dashboards and Grafana alert rules from the Python generators beside this script.
+# Each generator prints one dashboard's JSON; alerts.py writes one file per rule group. Only the standard library is needed.
+set -euo pipefail
+
+# Keeps Python from leaving __pycache__ folders beside the generators
+export PYTHONDONTWRITEBYTECODE=1
+
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(git -C "$here" rev-parse --show-toplevel)
+
+while read -r generator output; do
+	python3 "$here/$generator.py" > "$root/$output"
+done <<'DASHBOARDS'
+activity        grafana/dashboards/home-activity.json
+appliances      grafana/dashboards/home-appliances.json
+argocd          argocd/dashboards/argocd-overview.json
+arr             grafana/dashboards/media-arr-stack.json
+bambu           grafana/dashboards/home-bambu.json
+certs           grafana/dashboards/certificates.json
+changes         grafana/dashboards/kubernetes-changes.json
+climate         grafana/dashboards/home-climate.json
+energy          grafana/dashboards/home-energy.json
+gateway         grafana/dashboards/gateway.json
+geopulse        grafana/dashboards/apps-geopulse.json
+ha_health       grafana/dashboards/home-assistant-health.json
+images          grafana/dashboards/kubernetes-image-freshness.json
+immich          grafana/dashboards/apps-immich.json
+k8s_apiserver   grafana/dashboards/kubernetes-api-server.json
+k8s_nodes       grafana/dashboards/kubernetes-nodes.json
+k8s_resources   grafana/dashboards/kubernetes-resources.json
+k8s_rightsizing grafana/dashboards/kubernetes-right-sizing.json
+k8s_workloads   grafana/dashboards/kubernetes-workloads.json
+logs            grafana/dashboards/logs.json
+obs_health      grafana/dashboards/observability-health.json
+plex            grafana/dashboards/media-plex.json
+postgres        grafana/dashboards/postgres.json
+printing        grafana/dashboards/home-printing.json
+qbittorrent     grafana/dashboards/home-qbittorrent.json
+rooms           grafana/dashboards/home-rooms.json
+security        grafana/dashboards/security-public-traffic.json
+unifi           grafana/dashboards/network-unifi.json
+uptime          grafana/dashboards/services-uptime.json
+weather         grafana/dashboards/home-weather.json
+zimaboard       grafana/dashboards/home-zimaboard.json
+DASHBOARDS
+
+python3 "$here/alerts.py" "$root/grafana/alerting/rule-groups"
