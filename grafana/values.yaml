@@ -41,6 +41,7 @@ grafana:
     - grafana-clickhouse-datasource@4.21.2
     - grafana-clock-panel@3.1.0
     - grafana-mqtt-datasource@1.2.0
+    - marcusolsson-dynamictext-panel@6.3.1
     - marcusolsson-hourly-heatmap-panel@2.0.1
     - pr0ps-trackmap-panel@3.0.2
     - volkovlabs-image-panel@7.3.0
