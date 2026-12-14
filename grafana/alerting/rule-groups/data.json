@@ -262,5 +262,137 @@
       "description": "Its most recent archive attempt failed after the last success, so point-in-time backups for {{ $labels.pod }} are falling behind.",
       "dashboard_url": "https://grafana.robertclarke.co.uk/d/postgres-clickhouse"
     }
+  },
+  {
+    "uid": "postgres-backup-stale",
+    "title": "Postgres backup stale",
+    "condition": "B",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "afxo36lbtygaof",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "afxo36lbtygaof"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT ns AS namespace, multiIf(failed > last, 'its last backup failed', toUnixTimestamp(now()) - last > 129600, 'it has had no backup in 36 hours', 'backed up') AS problem, toFloat64(failed > last OR toUnixTimestamp(now()) - last > 129600) AS value FROM (SELECT Attributes['namespace'] AS ns, argMaxIf(Value, TimeUnix, MetricName = 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp') AS last, argMaxIf(Value, TimeUnix, MetricName = 'barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp') AS failed FROM default.otel_metrics_gauge WHERE MetricName LIKE 'barman_cloud_cloudnative_pg_io_%' AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY ns)",
+          "intervalMs": 60000,
+          "maxDataPoints": 43200
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": {
+          "from": 0,
+          "to": 0
+        },
+        "model": {
+          "refId": "B",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "A",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "30m",
+    "noDataState": "Alerting",
+    "execErrState": "Alerting",
+    "labels": {
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Postgres in {{ $labels.namespace }}: {{ $labels.problem }}",
+      "description": "Base backups run every night at 03:00, so restores would need more WAL than usual or fail. `kubectl get backups -n {{ $labels.namespace }}` shows the latest, and `kubectl describe backup` why one failed.",
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/postgres-clickhouse"
+    }
+  },
+  {
+    "uid": "postgres-restore-test",
+    "title": "Postgres restore test failing",
+    "condition": "B",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "afxo36lbtygaof",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "afxo36lbtygaof"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT multiIf(argMax(r, t) = 'fail', 'the latest test failed', maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY, 'no test has passed in 8 days', 'passing') AS problem, argMax(cluster, t) AS cluster, toFloat64(argMax(r, t) = 'fail' OR maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY) AS value FROM (SELECT Timestamp AS t, JSONExtractString(Body, 'restore_test') AS r, JSONExtractString(Body, 'cluster') AS cluster FROM default.otel_logs WHERE LogAttributes['namespace'] = 'restore-test' AND LogAttributes['container'] = 'restore-test' AND JSONHas(Body, 'restore_test') AND Timestamp > now() - INTERVAL 30 DAY)",
+          "intervalMs": 60000,
+          "maxDataPoints": 43200
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": {
+          "from": 0,
+          "to": 0
+        },
+        "model": {
+          "refId": "B",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "A",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Alerting",
+    "labels": {
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Postgres restore test: {{ $labels.problem }}",
+      "description": "Each Sunday one cluster is restored from its B2 backups; the last was {{ $labels.cluster }}. `kubectl -n restore-test get jobs` lists the runs, and their logs say what failed.",
+      "dashboard_url": "https://grafana.robertclarke.co.uk/d/postgres-clickhouse"
+    }
   }
 ]

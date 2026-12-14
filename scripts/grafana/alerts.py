@@ -157,6 +157,29 @@ GROUPS = {
              "gt", 0, "WAL archiving is failing for {{ $labels.namespace }}",
              "Its most recent archive attempt failed after the last success, so point-in-time backups for {{ $labels.pod }} are falling behind.",
              "warning", wait="15m", dashboard="postgres-clickhouse"),
+        # Base backups from the Barman Cloud plugin, which runs one a night; CNPG's own backup metrics stay at 0 with the plugin
+        rule("postgres-backup-stale", "Postgres backup stale",
+             "SELECT ns AS namespace, multiIf(failed > last, 'its last backup failed', toUnixTimestamp(now()) - last > 129600, 'it has had no backup in 36 hours', "
+             "'backed up') AS problem, "
+             "toFloat64(failed > last OR toUnixTimestamp(now()) - last > 129600) AS value FROM (SELECT Attributes['namespace'] AS ns, "
+             "argMaxIf(Value, TimeUnix, MetricName = 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp') AS last, "
+             "argMaxIf(Value, TimeUnix, MetricName = 'barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp') AS failed FROM " + T + " "
+             "WHERE MetricName LIKE 'barman_cloud_cloudnative_pg_io_%' AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY ns)",
+             "gt", 0, "Postgres in {{ $labels.namespace }}: {{ $labels.problem }}",
+             "Base backups run every night at 03:00, so restores would need more WAL than usual or fail. `kubectl get backups -n {{ $labels.namespace }}` "
+             "shows the latest, and `kubectl describe backup` why one failed.", "warning", wait="30m", no_data="Alerting", dashboard="postgres-clickhouse"),
+        # The weekly restore test logs one JSON line per run. A run that fails, or none passing for over a week, means the
+        # backups may not be restorable
+        rule("postgres-restore-test", "Postgres restore test failing",
+             "SELECT multiIf(argMax(r, t) = 'fail', 'the latest test failed', maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY, 'no test has passed in 8 days', "
+             "'passing') AS problem, argMax(cluster, t) AS cluster, "
+             "toFloat64(argMax(r, t) = 'fail' OR maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY) AS value FROM (SELECT Timestamp AS t, "
+             "JSONExtractString(Body, 'restore_test') AS r, JSONExtractString(Body, 'cluster') AS cluster FROM default.otel_logs "
+             "WHERE LogAttributes['namespace'] = 'restore-test' AND LogAttributes['container'] = 'restore-test' AND JSONHas(Body, 'restore_test') "
+             "AND Timestamp > now() - INTERVAL 30 DAY)",
+             "gt", 0, "Postgres restore test: {{ $labels.problem }}",
+             "Each Sunday one cluster is restored from its B2 backups; the last was {{ $labels.cluster }}. `kubectl -n restore-test get jobs` lists the runs, "
+             "and their logs say what failed.", "warning", wait="0s", dashboard="postgres-clickhouse"),
     ],
     "media": [
         rule("prowlarr-indexer-unavailable", "Prowlarr indexer unavailable",
