@@ -83,11 +83,12 @@ CARDS = [
     card("services", "Services", "if(down > 0, 2, 0)", "if(down > 0, concat(toString(down), ' down'), concat('All ', toString(total), ' up'))",
          "if(down > 0, arrayStringConcat(names, ', '), 'Every public address answered its last check')", "services-status",
          f"SELECT countIf(up = 0) AS down, count() AS total, groupArrayIf(probe, up = 0) AS names FROM ({PROBES_NOW}) WHERE probe != 'vpn'",
-         breakdown=items(f"SELECT (up, -s) AS ord, probe AS label, if(up = 0, 'Down', concat(toString(round(s * 1000)), ' ms')) AS value, if(up = 0, 2, 0) AS level FROM ({PROBES_NOW}) WHERE probe != 'vpn'"),
+         breakdown=items(f"SELECT (up, -s) AS ord, probe AS label, if(up = 0, 'Down', concat(toString(round(s * 1000)), ' ms')) AS value, if(up = 0, 2, 0) AS level, "
+                         f"concat('/d/services-uptime?var-probe=', encodeURLComponent(probe)) AS link FROM ({PROBES_NOW}) WHERE probe != 'vpn'", links=True),
          spark=(probe_hours("Attributes['probe'] != 'vpn'"), "checks", "failed check|failed checks", "Failed checks, last 24 h", "services-uptime")),
     card("vpn", "VPN tunnel", "if(up = 1, 0, 2)", "if(up = 1, 'Up', 'Down')",
          "if(up = 1, concat('Answered through the tunnel in ', toString(round(s * 1000)), ' ms'), 'Traffic through binhex-qbittorrentvpn is hanging; its WireGuard config may have expired')",
-         "services-uptime", f"SELECT any(up) AS up, any(s) AS s FROM ({PROBES_NOW}) WHERE probe = 'vpn'",
+         "services-uptime?var-probe=vpn", f"SELECT any(up) AS up, any(s) AS s FROM ({PROBES_NOW}) WHERE probe = 'vpn'",
          breakdown=items(f"SELECT 1 AS ord, 'Response time' AS label, concat(toString(round(s * 1000)), ' ms') AS value, 0 AS level FROM ({PROBES_NOW}) WHERE probe = 'vpn' UNION ALL "
                          f"SELECT 2, 'Failed checks in 24 h', toString(countIf(Value = 0)), if(countIf(Value = 0) > 0, 1, 0) FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] = 'vpn' AND {DAY} UNION ALL "
                          f"SELECT 3, 'Last failure', if(countIf(Value = 0) = 0, 'None in 24 h', {LAST_FAILURE}), 0 FROM {T} "
@@ -219,6 +220,8 @@ EVENTS = "default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%
 LAST_DAY = "TimeUnix > now() - INTERVAL 1 DAY"
 CHANGES = "'/d/k8s-changes-clickhouse'"
 UPTIME = "'/d/services-uptime'"
+# One probe's view of the uptime dashboard
+UPTIME_PROBE = "concat('/d/services-uptime?var-probe=', encodeURLComponent(probe))"
 def event(t, kind, title, detail, level, link, source):
     """One kind of feed row. link is an expression for the dashboard to open, which the template opens around the row's time."""
     return (f"SELECT toInt64({t}) AS t, '{kind}' AS kind, toString({title}) AS title, toString({detail}) AS detail, toUInt8({level}) AS level, "
@@ -258,9 +261,9 @@ FEED = [
     event("toUnixTimestamp(last) * 1000", "Warning", "reason", "concat(toString(n), if(n = 1, ' event', ' events'), if(objects > 1, concat(' on ', toString(objects), ' objects'), ''), ' · latest ', latest)", 1, "'/d/k8s-workloads-clickhouse?var-event_type=Warning'",
           f"SELECT LogAttributes['reason'] AS reason, max(Timestamp) AS last, count() AS n, uniqExact(LogAttributes['namespace'], LogAttributes['name']) AS objects, "
           f"argMax(concat(LogAttributes['namespace'], '/', LogAttributes['name']), Timestamp) AS latest FROM {EVENTS} AND LogAttributes['type'] = 'Warning' GROUP BY reason"),
-    event("toUnixTimestamp(t) * 1000", "Probe", "probe", "concat('Down for ', toString(greatest(1, round(secs / 60))), ' min')", 1, UPTIME,
+    event("toUnixTimestamp(t) * 1000", "Probe", "probe", "concat('Down for ', toString(greatest(1, round(secs / 60))), ' min')", 1, UPTIME_PROBE,
           f"SELECT * FROM ({OUTAGES}) WHERE secs > 90"),
-    event("toUnixTimestamp(since) * 1000", "Probe", "probe", "'Down since this time'", 2, UPTIME,
+    event("toUnixTimestamp(since) * 1000", "Probe", "probe", "'Down since this time'", 2, UPTIME_PROBE,
           f"SELECT probe, max(t) AS since FROM ({PROBE_CHANGES}) GROUP BY probe HAVING argMax(v, t) = 0"),
     # A probe failing a single check now and then would flood the feed, so those are counted together
     event("toUnixTimestamp(last) * 1000", "Probe", "'Single failed checks'", "concat(toString(n), if(n = 1, ' blip', ' blips'), ' · ', arrayStringConcat(probes, ', '))", 0, UPTIME,

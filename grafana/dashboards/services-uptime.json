@@ -27,6 +27,30 @@
           "value": "clickhouse"
         },
         "hide": 0
+      },
+      {
+        "name": "probe",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${datasource}"
+        },
+        "query": "SELECT DISTINCT Attributes['probe'] FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) ORDER BY 1",
+        "definition": "SELECT DISTINCT Attributes['probe'] FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) ORDER BY 1",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
       }
     ]
   },
@@ -60,7 +84,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT countIf(up = 1) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe)"
+          "rawSql": "SELECT countIf(up = 1) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe)"
         }
       ],
       "fieldConfig": {
@@ -124,7 +148,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT countIf(up = 0) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe)"
+          "rawSql": "SELECT countIf(up = 0) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe)"
         }
       ],
       "fieldConfig": {
@@ -191,7 +215,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT avg(Value) FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix)"
+          "rawSql": "SELECT avg(Value) FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix)"
         }
       ],
       "fieldConfig": {
@@ -263,7 +287,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT median(seconds) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE up = 1"
+          "rawSql": "SELECT median(seconds) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE up = 1"
         }
       ],
       "fieldConfig": {
@@ -327,7 +351,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT max(seconds) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE up = 1"
+          "rawSql": "SELECT max(seconds) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE up = 1"
         }
       ],
       "fieldConfig": {
@@ -398,7 +422,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT min(expiry) - toUnixTimestamp($__toTime) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE expiry > 0"
+          "rawSql": "SELECT min(expiry) - toUnixTimestamp($__toTime) FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE expiry > 0"
         }
       ],
       "fieldConfig": {
@@ -469,7 +493,7 @@
           "editorType": "sql",
           "format": 0,
           "queryType": "timeseries",
-          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['probe'] AS g, min(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['probe'] AS g, min(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
         }
       ],
       "fieldConfig": {
@@ -554,7 +578,7 @@
           "editorType": "sql",
           "format": 0,
           "queryType": "timeseries",
-          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['probe'] AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName = 'probe_duration_seconds' AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['probe'] AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName = 'probe_duration_seconds' AND $__timeFilter(TimeUnix) GROUP BY t, g ORDER BY t"
         }
       ],
       "fieldConfig": {
@@ -653,7 +677,7 @@
           "editorType": "sql",
           "format": 0,
           "queryType": "timeseries",
-          "rawSql": "SELECT toStartOfDay(TimeUnix) AS t, 'downtime' AS g, countIf(Value = 0) * 60 AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) GROUP BY t ORDER BY t"
+          "rawSql": "SELECT toStartOfDay(TimeUnix) AS t, 'downtime' AS g, countIf(Value = 0) * 60 AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) GROUP BY t ORDER BY t"
         }
       ],
       "fieldConfig": {
@@ -738,7 +762,7 @@
           "editorType": "sql",
           "format": 0,
           "queryType": "timeseries",
-          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['probe'] AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName = 'probe_duration_seconds' AND $__timeFilter(TimeUnix) AND Attributes['probe'] IN (SELECT probe FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE up = 1 ORDER BY seconds DESC LIMIT 5) GROUP BY t, g ORDER BY t"
+          "rawSql": "SELECT $__timeInterval(TimeUnix) AS t, Attributes['probe'] AS g, avg(Value) AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName = 'probe_duration_seconds' AND $__timeFilter(TimeUnix) AND Attributes['probe'] IN (SELECT probe FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) WHERE up = 1 ORDER BY seconds DESC LIMIT 5) GROUP BY t, g ORDER BY t"
         }
       ],
       "fieldConfig": {
@@ -803,7 +827,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT n.probe AS service, n.up AS status, n.code AS http, n.seconds AS response, r.availability AS availability, r.failed AS failed, if(n.expiry > 0, n.expiry - toUnixTimestamp($__toTime), NULL) AS certificate FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) AS n LEFT JOIN (SELECT Attributes['probe'] AS probe, avg(Value) AS availability, countIf(Value = 0) AS failed FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) GROUP BY probe) AS r USING (probe) ORDER BY n.up, r.availability, n.probe"
+          "rawSql": "SELECT n.probe AS service, n.up AS status, n.code AS http, n.seconds AS response, r.availability AS availability, r.failed AS failed, if(n.expiry > 0, n.expiry - toUnixTimestamp($__toTime), NULL) AS certificate FROM (SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_http_status_code') AS code, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS seconds, argMaxIf(Value, TimeUnix, MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore') AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName IN ('probe_success', 'probe_http_status_code', 'probe_duration_seconds', 'probe_ssl_earliest_cert_expiry') AND TimeUnix BETWEEN $__toTime - INTERVAL 5 MINUTE AND $__toTime GROUP BY probe) AS n LEFT JOIN (SELECT Attributes['probe'] AS probe, avg(Value) AS availability, countIf(Value = 0) AS failed FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote}) AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) GROUP BY probe) AS r USING (probe) ORDER BY n.up, r.availability, n.probe"
         }
       ],
       "fieldConfig": {

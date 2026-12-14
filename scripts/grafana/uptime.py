@@ -3,7 +3,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from style import *
 
-BB = "ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != ''"
+BB = "ServiceName LIKE 'integrations/blackbox/%' AND Attributes['probe'] != '' AND Attributes['probe'] IN (${probe:singlequote})"
 PROBE = "Attributes['probe']"
 DAY = 86400
 
@@ -65,5 +65,6 @@ b.table("Services",
                            {"id": "color", "value": {"mode": "thresholds"}},
                            {"id": "thresholds", "value": steps((None, CRITICAL), (7 * DAY, WARNING), (14 * DAY, GOOD))})])
 
+probe_sql = f"SELECT DISTINCT Attributes['probe'] FROM {TABLE} WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_success' AND $__timeFilter(TimeUnix) ORDER BY 1"
 write(dashboard("services-uptime", "Services / Uptime", "Up or down, response time and certificates for every public hostname, from Alloy's blackbox probes",
-                ["uptime", "probes", "clickhouse"], [var_ds()], b.panels, time_from="now-24h"))
+                ["uptime", "probes", "clickhouse"], [var_ds(), var_query("probe", probe_sql, "Service")], b.panels, time_from="now-24h"))
