@@ -13,18 +13,21 @@ UP = "ServiceName = 'unpoller'"
 
 def card(key, title, level, headline, detail, link, source, breakdown="''", spark=None):
     """One card: level 0 is fine, 1 needs a look, 2 is a problem. breakdown is shown when the card is opened, and spark is an
-    optional (per_hour_sql, kind, unit, label) sparkline of the last 24 hours; kind fail draws non-zero hours as failures, and unit is
-    singular|plural."""
-    sql, kind, unit, label = spark or ("", "", "", "")
+    optional (per_hour_sql, kind, unit, label[, dashboard]) sparkline of the last 24 hours; kind fail draws non-zero hours as failures,
+    unit is singular|plural, and clicking a bar opens that hour on the dashboard, the card's own unless one is given."""
+    sql, kind, unit, label, *rest = spark or ("", "", "", "")
     bars = hourly(sql) if sql else "''"
+    spark_link = f"/d/{rest[0] if rest else link}"
     return (f"SELECT '{key}' AS key, '{title}' AS title, toUInt8({level}) AS level, toString({headline}) AS headline, toString({detail}) AS detail, "
             f"'/d/{link}' AS link, toString({breakdown}) AS items, toString({bars}) AS spark, '{kind}' AS kind, '{unit}' AS unit, "
-            f"'{label}' AS spark_label FROM ({source})")
+            f"'{label}' AS spark_label, '{spark_link}' AS spark_link FROM ({source})")
 
-def items(rows):
-    """A card's breakdown, from rows of (ord, label, value, level), packed into one string: fields split by char(31), rows by char(30)."""
-    return (f"(SELECT arrayStringConcat(arrayMap(r -> concat(r.2, char(31), r.3, char(31), toString(r.4)), arraySort(r -> r.1, "
-            f"groupArray((ord, toString(label), toString(value), toUInt8(level))))), char(30)) FROM ({rows}))")
+def items(rows, links=False):
+    """A card's breakdown, from rows of (ord, label, value, level), plus link when links is set, packed into one string: fields
+    split by char(31), rows by char(30)."""
+    link = "toString(link)" if links else "''"
+    return (f"(SELECT arrayStringConcat(arrayMap(r -> concat(r.2, char(31), r.3, char(31), toString(r.4), char(31), r.5), arraySort(r -> r.1, "
+            f"groupArray((ord, toString(label), toString(value), toUInt8(level), {link})))), char(30)) FROM ({rows}))")
 
 def hourly(per_hour):
     """24 hourly values from rows of (h, v), oldest first and comma-separated, with a blank for an hour with no data."""
@@ -48,7 +51,7 @@ CARDS = [
          f"SELECT countIf(up = 0) AS down, count() AS total, groupArrayIf(probe, up = 0) AS names FROM ({PROBES_NOW}) WHERE probe != 'vpn'",
          breakdown=items(f"SELECT (up, -s) AS ord, probe AS label, if(up = 0, 'Down', concat(toString(round(s * 1000)), ' ms')) AS value, if(up = 0, 2, 0) AS level FROM ({PROBES_NOW}) WHERE probe != 'vpn'"),
          spark=(f"SELECT {HOUR}, countIf(Value = 0) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] != 'vpn' AND {DAY} GROUP BY h",
-                "fail", "failed check|failed checks", "Failed checks, last 24 h")),
+                "fail", "failed check|failed checks", "Failed checks, last 24 h", "services-uptime")),
     card("vpn", "VPN tunnel", "if(up = 1, 0, 2)", "if(up = 1, 'Up', 'Down')",
          "if(up = 1, concat('Answered through the tunnel in ', toString(round(s * 1000)), ' ms'), 'Traffic through binhex-qbittorrentvpn is hanging; its WireGuard config may have expired')",
          "services-uptime", f"SELECT any(up) AS up, any(s) AS s FROM ({PROBES_NOW}) WHERE probe = 'vpn'",
@@ -67,12 +70,13 @@ CARDS = [
          f"(SELECT countIf(v = 1) FROM (SELECT argMax(Value, TimeUnix) AS v FROM {T} WHERE {KSM} AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] = 'Running' AND {NOW} GROUP BY Attributes['namespace'], Attributes['pod'])) AS running, "
          f"(SELECT countIf(h != 'Healthy' OR s != 'Synced') FROM (SELECT argMax(Attributes['health_status'], TimeUnix) AS h, argMax(Attributes['sync_status'], TimeUnix) AS s FROM {T} WHERE MetricName = 'argocd_app_info' AND {NOW} GROUP BY Attributes['name'])) AS apps_bad, "
          f"(SELECT uniqExact(Attributes['name']) FROM {T} WHERE MetricName = 'argocd_app_info' AND {NOW}) AS apps",
-         breakdown=items(f"SELECT 1 AS ord, Attributes['node'] AS label, if(argMax(Value, TimeUnix) = 1, 'Ready', 'Not ready') AS value, if(argMax(Value, TimeUnix) = 1, 0, 2) AS level FROM {T} "
+         breakdown=items(f"SELECT 1 AS ord, Attributes['node'] AS label, if(argMax(Value, TimeUnix) = 1, 'Ready', 'Not ready') AS value, if(argMax(Value, TimeUnix) = 1, 0, 2) AS level, "
+                         f"concat('/d/k8s-nodes-clickhouse?var-node=', encodeURLComponent(label)) AS link FROM {T} "
                          f"WHERE {KSM} AND MetricName = 'kube_node_status_condition' AND Attributes['condition'] = 'Ready' AND Attributes['status'] = 'true' AND {NOW} GROUP BY label UNION ALL "
-                         f"SELECT 2, concat(ns, '/', pod), phase, 1 FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM {T} "
+                         f"SELECT 2, concat(ns, '/', pod), phase, 1, concat('/d/k8s-workloads-clickhouse?var-namespace=', encodeURLComponent(ns)) FROM (SELECT Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v FROM {T} "
                          f"WHERE {KSM} AND MetricName = 'kube_pod_status_phase' AND Attributes['phase'] IN ('Pending', 'Failed', 'Unknown') AND {NOW} GROUP BY ns, pod, phase) WHERE v = 1 UNION ALL "
-                         f"SELECT 3, concat('Argo CD ', name), concat(h, ' · ', s), 1 FROM (SELECT Attributes['name'] AS name, argMax(Attributes['health_status'], TimeUnix) AS h, argMax(Attributes['sync_status'], TimeUnix) AS s FROM {T} "
-                         f"WHERE MetricName = 'argocd_app_info' AND {NOW} GROUP BY name) WHERE h != 'Healthy' OR s != 'Synced'"),
+                         f"SELECT 3, concat('Argo CD ', name), concat(h, ' · ', s), 1, '' FROM (SELECT Attributes['name'] AS name, argMax(Attributes['health_status'], TimeUnix) AS h, argMax(Attributes['sync_status'], TimeUnix) AS s FROM {T} "
+                         f"WHERE MetricName = 'argocd_app_info' AND {NOW} GROUP BY name) WHERE h != 'Healthy' OR s != 'Synced'", links=True),
          spark=(f"SELECT {HOUR}, uniqExactIf((Attributes['namespace'], Attributes['pod']), Value = 1) AS v FROM {T} WHERE {KSM} AND MetricName = 'kube_pod_status_phase' "
                 f"AND Attributes['phase'] IN ('Pending', 'Failed', 'Unknown') AND {DAY} GROUP BY h", "fail", "pod not running|pods not running", "Pods not running, last 24 h")),
     card("ha-backup", "Home Assistant backups", "if(ha_days > 2, 1, 0)",
@@ -100,10 +104,10 @@ CARDS = [
          f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
          f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)",
          breakdown=items(f"SELECT ns AS ord, ns AS label, if(f >= 0 AND f < a, concat('Failing since ', {ago('f')}), concat('Last WAL archived ', {ago('a')})) AS value, "
-                         f"if(f >= 0 AND f < a, 1, 0) AS level FROM (SELECT Attributes['namespace'] AS ns, "
+                         f"if(f >= 0 AND f < a, 1, 0) AS level, concat('/d/postgres-clickhouse?var-cluster=', encodeURLComponent(ns)) AS link FROM (SELECT Attributes['namespace'] AS ns, "
                          f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, "
                          f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
-                         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)"),
+                         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)", links=True),
          spark=(f"SELECT h, sum(d) AS v FROM (SELECT {HOUR}, max(Value) - min(Value) AS d FROM {T} WHERE MetricName = 'cnpg_pg_stat_archiver_archived_count' AND {DAY} "
                 f"GROUP BY h, Attributes['namespace']) GROUP BY h", "value", "WAL file archived|WAL files archived", "WAL files archived, last 24 h")),
     card("storage", "Storage", "multiIf(smart_bad > 0, 2, fullest > 0.85 OR hottest > 50, 1, 0)",
@@ -177,10 +181,12 @@ CARDS_SQL = " UNION ALL ".join(CARDS)
 # resolving are added in the browser, from Grafana's alert annotations
 EVENTS = "default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND Timestamp > now() - INTERVAL 1 DAY"
 LAST_DAY = "TimeUnix > now() - INTERVAL 1 DAY"
-CHANGES = "/d/k8s-changes-clickhouse"
+CHANGES = "'/d/k8s-changes-clickhouse'"
+UPTIME = "'/d/services-uptime'"
 def event(t, kind, title, detail, level, link, source):
+    """One kind of feed row. link is an expression for the dashboard to open, which the template opens around the row's time."""
     return (f"SELECT toInt64({t}) AS t, '{kind}' AS kind, toString({title}) AS title, toString({detail}) AS detail, toUInt8({level}) AS level, "
-            f"'{link}' AS link FROM ({source})")
+            f"toString({link}) AS link FROM ({source})")
 
 # Each change in a probe's result, with the time of the change before it, so a return to up knows when it went down
 PROBE_CHANGES = (f"SELECT probe, t, v, lagInFrame(t, 1, toDateTime(0)) OVER (PARTITION BY probe ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM "
@@ -196,21 +202,22 @@ FEED = [
     event("toUnixTimestamp(Timestamp) * 1000", "Sync", "LogAttributes['name']", "replaceRegexpAll(LogAttributes['msg'], '([0-9a-f]{7})[0-9a-f]{33}', '\\\\1')",
           "position(LogAttributes['msg'], 'succeeded') = 0", CHANGES,
           f"SELECT * FROM {EVENTS} AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted'"),
-    event("toUnixTimestamp(t) * 1000", "Restart", "concat(ns, '/', pod)", "concat(container, ' restarted', if(n > 1, concat(' ', toString(n), ' times'), ''))", 1, CHANGES,
+    event("toUnixTimestamp(t) * 1000", "Restart", "concat(ns, '/', pod)", "concat(container, ' restarted', if(n > 1, concat(' ', toString(n), ' times'), ''))", 1,
+          "concat('/d/k8s-workloads-clickhouse?var-namespace=', encodeURLComponent(ns))",
           f"SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM "
           f"(SELECT TimeUnix, Attributes, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM {T} WHERE {KSM} "
           f"AND MetricName = 'kube_pod_container_status_restarts_total' AND {LAST_DAY} "
           f"WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND Value > pv"),
     # Warnings come in bursts, such as failed readiness checks while a pod starts, so one row per reason
-    event("toUnixTimestamp(last) * 1000", "Warning", "reason", "concat(toString(n), if(n = 1, ' event', ' events'), if(objects > 1, concat(' on ', toString(objects), ' objects'), ''), ' · latest ', latest)", 1, CHANGES,
+    event("toUnixTimestamp(last) * 1000", "Warning", "reason", "concat(toString(n), if(n = 1, ' event', ' events'), if(objects > 1, concat(' on ', toString(objects), ' objects'), ''), ' · latest ', latest)", 1, "'/d/k8s-workloads-clickhouse?var-event_type=Warning'",
           f"SELECT LogAttributes['reason'] AS reason, max(Timestamp) AS last, count() AS n, uniqExact(LogAttributes['namespace'], LogAttributes['name']) AS objects, "
           f"argMax(concat(LogAttributes['namespace'], '/', LogAttributes['name']), Timestamp) AS latest FROM {EVENTS} AND LogAttributes['type'] = 'Warning' GROUP BY reason"),
-    event("toUnixTimestamp(t) * 1000", "Probe", "probe", "concat('Down for ', toString(greatest(1, round(secs / 60))), ' min')", 1, "/d/services-uptime",
+    event("toUnixTimestamp(t) * 1000", "Probe", "probe", "concat('Down for ', toString(greatest(1, round(secs / 60))), ' min')", 1, UPTIME,
           f"SELECT * FROM ({OUTAGES}) WHERE secs > 90"),
-    event("toUnixTimestamp(since) * 1000", "Probe", "probe", "'Down since this time'", 2, "/d/services-uptime",
+    event("toUnixTimestamp(since) * 1000", "Probe", "probe", "'Down since this time'", 2, UPTIME,
           f"SELECT probe, max(t) AS since FROM ({PROBE_CHANGES}) GROUP BY probe HAVING argMax(v, t) = 0"),
     # A probe failing a single check now and then would flood the feed, so those are counted together
-    event("toUnixTimestamp(last) * 1000", "Probe", "'Single failed checks'", "concat(toString(n), if(n = 1, ' blip', ' blips'), ' · ', arrayStringConcat(probes, ', '))", 0, "/d/services-uptime",
+    event("toUnixTimestamp(last) * 1000", "Probe", "'Single failed checks'", "concat(toString(n), if(n = 1, ' blip', ' blips'), ' · ', arrayStringConcat(probes, ', '))", 0, UPTIME,
           f"SELECT max(t) AS last, count() AS n, groupUniqArray(probe) AS probes FROM ({OUTAGES}) WHERE secs <= 90 HAVING n > 0"),
 ]
 FEED_SQL = "SELECT * FROM (" + " UNION ALL ".join(FEED) + ") ORDER BY t DESC LIMIT 40"
@@ -228,6 +235,9 @@ const when = (t) => {
   return d.toDateString() === new Date().toDateString() ? at : `Yesterday ${at}`;
 };
 hb.registerHelper('when', when);
+// A dashboard link opened on the half hour either side of a time
+const around = (link, t) => `${link}${link.includes('?') ? '&' : '?'}from=${+t - 18e5}&to=${+t + 18e5}`;
+hb.registerHelper('around', around);
 // An object rather than a number, because Handlebars' with skips its block for 0
 hb.registerHelper('worst', (rows) => ({ level: Math.max(0, ...(rows || []).map((r) => r.level)) }));
 hb.registerHelper('count', (rows, l) => (rows || []).filter((r) => r.level === l).length);
@@ -237,13 +247,13 @@ hb.registerHelper('ordered', (rows) => {
 });
 // Unpacks a card's breakdown: fields split by \x1f, rows by \x1e
 hb.registerHelper('breakdown', (s) => (s || '').split('\x1e').filter(Boolean).map((r) => {
-  const [label, value, level] = r.split('\x1f');
-  return { label, value, level: +level };
+  const [label, value, level, link] = r.split('\x1f');
+  return { label, value, level: +level, link };
 }));
 const compact = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : `${Math.round(v * 10) / 10}`);
 // 24 hourly bars, oldest first. A fail sparkline draws hours with failures in red and clean hours as a short green tick.
-// The last bar is the hour in progress, drawn fainter
-hb.registerHelper('bars', (s, kind, units) => {
+// The last bar is the hour in progress, drawn fainter. Each bar links to its hour on the given dashboard
+hb.registerHelper('bars', (s, kind, units, link) => {
   if (!s) return null;
   const [one, many] = units.split('|');
   const values = s.split(',').map((v) => (v === '' ? null : +v));
@@ -251,10 +261,12 @@ hb.registerHelper('bars', (s, kind, units) => {
   const hour = new Date();
   hour.setMinutes(0, 0, 0);
   return { bars: values.map((v, i) => {
-    const at = new Date(hour.getTime() - (23 - i) * 3600e3).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    if (v === null) return { cls: 'gap', h: 100, tip: `${at} · no data` };
-    if (kind === 'fail') return v > 0 ? { cls: 'bad', h: Math.max(35, (v / max) * 100), tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` } : { cls: 'ok', h: 14, tip: `${at} · none` };
-    return { cls: 'val', h: max ? Math.max(6, (v / max) * 100) : 6, tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` };
+    const start = hour.getTime() - (23 - i) * 3600e3;
+    const at = new Date(start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const href = `${link}${link.includes('?') ? '&' : '?'}from=${start}&to=${start + 3600e3}`;
+    if (v === null) return { href, cls: 'gap', h: 100, tip: `${at} · no data` };
+    if (kind === 'fail') return v > 0 ? { href, cls: 'bad', h: Math.max(35, (v / max) * 100), tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` } : { href, cls: 'ok', h: 14, tip: `${at} · none` };
+    return { href, cls: 'val', h: max ? Math.max(6, (v / max) * 100) : 6, tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` };
   }).map((b, i, all) => (i === all.length - 1 ? { ...b, cls: `${b.cls} now`, tip: `${b.tip} so far` } : b)) };
 });
 """
@@ -428,6 +440,7 @@ const alertRows = (notes) => notes
     const level = fired ? (severity === 'critical' ? 2 : 1) : 0;
     const row = el('a', `ev l${level} from-alerts`);
     row.dataset.t = n.time;
+    row.href = `/alerting/list?search=${encodeURIComponent(n.alertName || alertname || '')}`;
     const extra = Object.values(rest).join(' · ');
     row.append(el('span', 'when', when(n.time)), el('span', 'dot'), el('span', 'kind', 'Alert'), el('span', 'ev-title', n.alertName || alertname || 'Alert'),
       el('span', 'ev-detail', `${fired ? 'Fired' : 'Resolved'}${extra ? ` · ${extra}` : ''}`));
@@ -472,17 +485,17 @@ CONTENT = """<div class="cockpit">
 {{#each (ordered data.[0])}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
 <summary><div class="top"><span class="title">{{title}}</span><span class="pill">{{word level}}</span></div>
 <div class="headline">{{headline}}</div><div class="detail">{{detail}}</div>
-{{#with (bars spark kind unit)}}<div class="spark">{{#each bars}}<span class="b"><span class="fill {{cls}}" style="height: {{h}}%"></span><span class="tip">{{tip}}</span></span>{{/each}}</div>
+{{#with (bars spark kind unit spark_link)}}<div class="spark">{{#each bars}}<a class="b" href="{{href}}"><span class="fill {{cls}}" style="height: {{h}}%"></span><span class="tip">{{tip}}</span></a>{{/each}}</div>
 <div class="axis"><span>{{../spark_label}}</span><span>now</span></div>{{/with}}
 <div class="chev"></div></summary>
-<div class="body">{{#each (breakdown items)}}<div class="item l{{level}}"><span class="dot"></span><span class="label">{{label}}</span><span class="value">{{value}}</span></div>{{/each}}
+<div class="body">{{#each (breakdown items)}}<a class="item l{{level}}"{{#if link}} href="{{link}}"{{/if}}><span class="dot"></span><span class="label">{{label}}</span><span class="value">{{value}}</span></a>{{/each}}
 <a class="open" href="{{link}}">Open dashboard →</a></div>
 </details>
 {{/each}}
 </div>
 <div class="feed"><div class="feed-head">Changed in the last 24 hours</div>
 <div class="feed-empty">Nothing changed</div>
-<div class="feed-list">{{#each data.[1]}}<a class="ev l{{level}}" data-t="{{t}}" href="{{link}}"><span class="when">{{when t}}</span><span class="dot"></span><span class="kind">{{kind}}</span><span class="ev-title">{{title}}</span><span class="ev-detail">{{detail}}</span></a>{{/each}}</div>
+<div class="feed-list">{{#each data.[1]}}<a class="ev l{{level}}" data-t="{{t}}" href="{{around link t}}"><span class="when">{{when t}}</span><span class="dot"></span><span class="kind">{{kind}}</span><span class="ev-title">{{title}}</span><span class="ev-detail">{{detail}}</span></a>{{/each}}</div>
 <details class="feed-more" data-key="feed-more" data-level="0" hidden><summary></summary><div class="feed-list"></div></details>
 </div>
 </div>"""
@@ -535,7 +548,9 @@ STYLES = f"""
 .chev::after {{ content: 'Show details ▾'; }}
 details[open] .chev::after {{ content: 'Hide details ▴'; }}
 .body {{ padding: 0 20px 16px; }}
-.item {{ display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); font-size: 13px; }}
+.item {{ display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); font-size: 13px; color: inherit; text-decoration: none; }}
+.item[href]:hover {{ background: rgba(255,255,255,0.04); }}
+.item[href] .value::after {{ content: ' →'; color: {MUTED}; }}
 .dot {{ width: 7px; height: 7px; border-radius: 50%; flex: none; }}
 .item.l0 .dot {{ background: {GOOD}; }}
 .item.l1 .dot {{ background: {WARNING}; }}
