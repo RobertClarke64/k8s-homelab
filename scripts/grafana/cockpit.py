@@ -209,7 +209,7 @@ hb.registerHelper('bars', (s, kind, units) => {
 
 # The dashboard refreshes every minute, which redraws the cards, so remember which ones were opened or closed. The key
 # includes the level, so a card that changes state falls back to its default: open when there's something wrong
-AFTER_RENDER = r"""
+KEEP_OPEN = r"""
 const store = 'cockpit-open';
 const read = () => JSON.parse(sessionStorage.getItem(store) || '{}');
 const cards = [...context.element.querySelectorAll('details[data-key]')];
@@ -225,12 +225,132 @@ const onToggle = (e) => {
   sessionStorage.setItem(store, JSON.stringify(s));
 };
 cards.forEach((d) => d.addEventListener('toggle', onToggle));
-return () => cards.forEach((d) => d.removeEventListener('toggle', onToggle));
+"""
+
+# Firing alerts, fetched from Grafana's Alertmanager with the viewer's own session, each with buttons to silence it. The
+# last list is kept on this, which persists between renders, so a refresh doesn't flash "Loading"
+ALERTS = r"""
+const strip = context.element.querySelector('.alerts');
+const api = '/api/alertmanager/grafana/api/v2';
+const { notifySuccess, notifyError } = context.grafana;
+const self = this;
+let alive = true;
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const call = async (method, path, body) => {
+  const r = await fetch(path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const text = await r.text();
+  if (!r.ok) {
+    let message = text.slice(0, 200);
+    try { message = JSON.parse(text).message || message; } catch (e) {}
+    throw new Error(`${r.status} ${message}`);
+  }
+  return text ? JSON.parse(text) : null;
+};
+const clock = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const since = (d) => {
+  const m = Math.max(0, Math.round((Date.now() - d) / 60000));
+  return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
+};
+const morning = () => {
+  const d = new Date();
+  if (d.getHours() >= 9) d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
+  return d;
+};
+const rank = (a) => (a.status.state === 'suppressed' ? 3 : { critical: 0, warning: 1 }[a.labels.severity] ?? 2);
+
+const act = async (verb, done, work) => {
+  try {
+    await work();
+    notifySuccess([done]);
+  } catch (e) {
+    notifyError([`Couldn't ${verb} the alert`, e.message]);
+  }
+  load();
+};
+// Matches every label, so it silences this alert and no other
+const silence = (a, until) => act('silence', 'Silenced', async () => {
+  self.user = self.user || (await call('GET', '/api/user')).login;
+  const matchers = Object.entries(a.labels).map(([name, value]) => ({ name, value, isRegex: false, isEqual: true }));
+  await call('POST', `${api}/silences`, { matchers, startsAt: new Date().toISOString(), endsAt: until.toISOString(), createdBy: self.user, comment: 'Silenced from the cockpit' });
+});
+const unsilence = (a) => act('unsilence', 'Unsilenced', () => Promise.all(a.status.silencedBy.map((id) => call('DELETE', `${api}/silence/${id}`))));
+
+const draw = ({ alerts, ends }) => {
+  if (!alive || !strip) return;
+  const firing = alerts.filter((a) => a.status.state !== 'suppressed').length;
+  if (!alerts.length) {
+    strip.replaceChildren(el('div', 'alerts-empty ok', 'No alerts firing'));
+    return;
+  }
+  const head = el('div', 'alerts-head');
+  head.append(el('span', '', firing ? `${firing} alert${firing === 1 ? '' : 's'} firing` : 'No alerts firing'), el('span', 'muted', alerts.length > firing ? `${alerts.length - firing} silenced` : ''));
+  const rows = alerts.map((a) => {
+    const quiet = a.status.state === 'suppressed';
+    const row = el('div', `alert ${quiet ? 'quiet' : a.labels.severity || ''}`);
+    const text = el('div', 'alert-text');
+    text.append(el('div', 'alert-title', a.annotations.summary || a.labels.alertname), el('div', 'alert-desc', a.annotations.description || ''));
+    const meta = el('div', 'alert-meta');
+    const end = Math.max(0, ...(a.status.silencedBy || []).map((id) => ends[id] || 0));
+    meta.append(el('span', 'muted', quiet ? `silenced until ${clock(new Date(end))}` : `for ${since(new Date(a.startsAt))}`));
+    const links = [['Open', a.generatorURL], ['Dashboard', a.annotations.dashboard_url]].filter(([, href]) => href);
+    links.forEach(([name, href]) => {
+      const l = el('a', 'link', name);
+      l.href = href;
+      meta.append(l);
+    });
+    const buttons = quiet ? [['Unsilence', () => unsilence(a)]]
+      : [['Silence 1 h', () => silence(a, new Date(Date.now() + 3600e3))], [`Until ${clock(morning())}`, () => silence(a, morning())]];
+    buttons.forEach(([name, run]) => {
+      const btn = el('button', 'btn', name);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        btn.disabled = true;
+        run();
+      });
+      meta.append(btn);
+    });
+    row.append(el('span', 'dot'), text, meta);
+    return row;
+  });
+  strip.replaceChildren(head, ...rows);
+};
+
+const load = async () => {
+  try {
+    const alerts = (await call('GET', `${api}/alerts?active=true&silenced=true&inhibited=true`))
+      .filter((a) => a.status.state !== 'unprocessed')
+      .sort((x, y) => rank(x) - rank(y) || new Date(x.startsAt) - new Date(y.startsAt));
+    const ends = {};
+    if (alerts.some((a) => a.status.state === 'suppressed')) {
+      (await call('GET', `${api}/silences`)).forEach((s) => { ends[s.id] = new Date(s.endsAt).getTime(); });
+    }
+    self.alerts = { alerts, ends };
+    draw(self.alerts);
+  } catch (e) {
+    if (alive && strip) strip.replaceChildren(el('div', 'alerts-empty', `Couldn't load alerts: ${e.message}`));
+  }
+};
+if (self.alerts) draw(self.alerts);
+load();
+"""
+
+AFTER_RENDER = KEEP_OPEN + ALERTS + r"""
+return () => {
+  alive = false;
+  cards.forEach((d) => d.removeEventListener('toggle', onToggle));
+};
 """
 
 CONTENT = """<div class="cockpit">
 {{#with (worst data)}}<div class="hero l{{level}}"><div class="ring"></div><div><div class="q">Is everything OK?</div>
 <div class="a">{{#if (eq level 0)}}Yes, all good{{else}}{{#if (eq level 1)}}Mostly, a few things to look at{{else}}No, something needs attention{{/if}}{{/if}}</div></div></div>{{/with}}
+<div class="alerts"><div class="alerts-empty">Loading alerts…</div></div>
 <div class="cards">
 {{#each (ordered data)}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
 <summary><div class="top"><span class="title">{{title}}</span><span class="pill">{{word level}}</span></div>
@@ -300,6 +420,26 @@ details[open] .chev::after {{ content: 'Hide details ▴'; }}
 .item .value {{ color: #f0efec; font-feature-settings: 'tnum'; white-space: nowrap; }}
 .open {{ display: inline-block; margin-top: 10px; color: {SERIES[0]}; font-size: 12px; text-decoration: none; }}
 .open:hover {{ text-decoration: underline; }}
+.alerts {{ margin-bottom: 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.03); overflow: hidden; }}
+.alerts-empty {{ padding: 12px 20px; color: {MUTED}; font-size: 13px; }}
+.alerts-empty.ok::before {{ content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: {GOOD}; margin-right: 8px; vertical-align: 1px; }}
+.alerts-head {{ display: flex; justify-content: space-between; padding: 12px 20px 8px; color: #c3c2b7; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }}
+.muted {{ color: {MUTED}; }}
+.alert {{ display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid rgba(255,255,255,0.05); }}
+.alert .dot {{ background: {MUTED}; }}
+.alert.critical {{ background: rgba(208,59,59,0.09); }}
+.alert.critical .dot {{ background: {CRITICAL}; }}
+.alert.warning .dot {{ background: {WARNING}; }}
+.alert.quiet {{ opacity: .6; }}
+.alert-text {{ flex: 1; min-width: 0; }}
+.alert-title {{ color: #f0efec; font-size: 14px; font-weight: 600; }}
+.alert-desc {{ color: #a9a89f; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.alert-meta {{ display: flex; align-items: center; gap: 10px; flex: none; font-size: 12px; }}
+.alert-meta .link {{ color: {SERIES[0]}; text-decoration: none; }}
+.alert-meta .link:hover {{ text-decoration: underline; }}
+.btn {{ font: inherit; font-size: 12px; color: #f0efec; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 3px 10px; cursor: pointer; }}
+.btn:hover {{ background: rgba(255,255,255,0.12); }}
+.btn:disabled {{ opacity: .5; cursor: default; }}
 """
 
 b = Builder()
