@@ -229,11 +229,7 @@ HELPERS = f"const answers = {json.dumps(ANSWERS)};" + r"""
 const hb = context.handlebars;
 hb.registerHelper('word', (l) => ['OK', 'Check', 'Problem'][l] || '?');
 hb.registerHelper('answer', (l) => answers[l]);
-const when = (t) => {
-  const d = new Date(t);
-  const at = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? at : `Yesterday ${at}`;
-};
+const when = (t) => new Date(+t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 hb.registerHelper('when', when);
 // A dashboard link opened on the half hour either side of a time
 const around = (link, t) => `${link}${link.includes('?') ? '&' : '?'}from=${+t - 18e5}&to=${+t + 18e5}`;
@@ -422,11 +418,10 @@ FEED = r"""
 const feed = context.element.querySelector('.feed');
 const shown = 8;
 // The same as the template's when helper, which this code can't reach
-const when = (t) => {
-  const d = new Date(+t);
-  const at = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? at : `Yesterday ${at}`;
-};
+const when = (t) => new Date(+t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const day = (t) => (new Date(+t).toDateString() === new Date().toDateString() ? 'Today' : 'Yesterday');
+// A Today or Yesterday heading before each row that starts a new day
+const withDays = (rows) => rows.flatMap((r, i) => (i === 0 || day(r.dataset.t) !== day(rows[i - 1].dataset.t) ? [el('div', 'day', day(r.dataset.t)), r] : [r]));
 const labelsOf = (text) => {
   const m = /\{(.*)\}/.exec(text || '');
   if (!m) return {};
@@ -451,8 +446,8 @@ const arrange = (notes) => {
   feed.querySelectorAll('.ev.from-alerts').forEach((r) => r.remove());
   const rows = [...feed.querySelectorAll('.ev'), ...alertRows(notes)].sort((x, y) => y.dataset.t - x.dataset.t);
   const [list, rest] = feed.querySelectorAll('.feed-list');
-  list.replaceChildren(...rows.slice(0, shown));
-  rest.replaceChildren(...rows.slice(shown));
+  list.replaceChildren(...withDays(rows.slice(0, shown)));
+  rest.replaceChildren(...withDays(rows.slice(shown)));
   const more = feed.querySelector('.feed-more');
   more.hidden = rows.length <= shown;
   more.querySelector('summary').textContent = `Show ${rows.length - shown} more`;
@@ -485,8 +480,8 @@ CONTENT = """<div class="cockpit">
 {{#each (ordered data.[0])}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
 <summary><div class="top"><span class="title">{{title}}</span><span class="pill">{{word level}}</span></div>
 <div class="headline">{{headline}}</div><div class="detail">{{detail}}</div>
-{{#with (bars spark kind unit spark_link)}}<div class="spark">{{#each bars}}<a class="b" href="{{href}}"><span class="fill {{cls}}" style="height: {{h}}%"></span><span class="tip">{{tip}}</span></a>{{/each}}</div>
-<div class="axis"><span>{{../spark_label}}</span><span>now</span></div>{{/with}}
+<div class="trend">{{#with (bars spark kind unit spark_link)}}<div class="spark">{{#each bars}}<a class="b" href="{{href}}"><span class="fill {{cls}}" style="height: {{h}}%"></span><span class="tip">{{tip}}</span></a>{{/each}}</div>
+<div class="axis"><span>{{../spark_label}}</span><span>now</span></div>{{/with}}</div>
 <div class="chev"></div></summary>
 <div class="body">{{#each (breakdown items)}}<a class="item l{{level}}"{{#if link}} href="{{link}}"{{/if}}><span class="dot"></span><span class="label">{{label}}</span><span class="value">{{value}}</span></a>{{/each}}
 <a class="open" href="{{link}}">Open dashboard →</a></div>
@@ -501,7 +496,7 @@ CONTENT = """<div class="cockpit">
 </div>"""
 
 STYLES = f"""
-.cockpit {{ max-width: 1200px; margin: 0 auto; padding: 8px 4px 20px; }}
+.cockpit {{ max-width: 1800px; margin: 0 auto; padding: 8px 4px 20px; container-type: inline-size; }}
 .hero {{ display: flex; align-items: center; gap: 22px; padding: 26px 28px; border-radius: 16px; margin-bottom: 18px; border: 1px solid rgba(255,255,255,0.08); }}
 .hero.l0 {{ background: radial-gradient(120% 140% at 0% 0%, rgba(12,163,12,0.30), rgba(12,163,12,0.04) 60%); }}
 .hero.l1 {{ background: radial-gradient(120% 140% at 0% 0%, rgba(250,178,25,0.28), rgba(250,178,25,0.04) 60%); }}
@@ -515,7 +510,10 @@ STYLES = f"""
 .a {{ color: #f0efec; font-size: 26px; font-weight: 650; margin-top: 2px; }}
 .why {{ color: #c3c2b7; font-size: 13px; margin-top: 2px; }}
 .why:empty {{ display: none; }}
-.cards {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }}
+/* Ten cards fill rows of five or two evenly, so the column count follows the panel's width rather than fitting as many as it can */
+.cards {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }}
+@container (min-width: 1400px) {{ .cards {{ grid-template-columns: repeat(5, minmax(0, 1fr)); }} }}
+@container (max-width: 640px) {{ .cards {{ grid-template-columns: minmax(0, 1fr); }} }}
 .card {{ border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-left-width: 4px; }}
 .card.l0 {{ border-left-color: {GOOD}; }}
 .card.l1 {{ border-left-color: {WARNING}; background: rgba(250,178,25,0.06); }}
@@ -523,15 +521,16 @@ STYLES = f"""
 .card summary {{ display: block; list-style: none; cursor: pointer; padding: 18px 20px 12px; border-radius: 14px; transition: background .15s ease; }}
 .card summary::-webkit-details-marker {{ display: none; }}
 .card summary:hover {{ background: rgba(255,255,255,0.03); }}
-.top {{ display: flex; justify-content: space-between; align-items: center; }}
-.title {{ color: #c3c2b7; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }}
+.top {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; }}
+.title {{ color: #c3c2b7; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .pill {{ font-size: 12px; padding: 2px 10px; border-radius: 999px; font-weight: 600; }}
 .l0 .pill {{ background: rgba(12,163,12,0.18); color: #5fd35f; }}
 .l1 .pill {{ background: rgba(250,178,25,0.18); color: {WARNING}; }}
 .l2 .pill {{ background: rgba(208,59,59,0.22); color: #ff8a8a; }}
-.headline {{ color: #f0efec; font-size: 24px; font-weight: 600; margin: 10px 0 4px; font-feature-settings: 'tnum'; }}
-.detail {{ color: #a9a89f; font-size: 13px; line-height: 1.45; min-height: 38px; }}
-.spark {{ display: flex; align-items: stretch; gap: 2px; height: 30px; margin-top: 12px; }}
+.headline {{ color: #f0efec; font-size: 24px; font-weight: 600; margin: 10px 0 4px; font-feature-settings: 'tnum'; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+.detail {{ color: #a9a89f; font-size: 13px; line-height: 1.45; height: 2.9em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }}
+.trend {{ box-sizing: border-box; height: 62px; padding-top: 12px; }}
+.spark {{ display: flex; align-items: stretch; gap: 2px; height: 30px; }}
 .b {{ flex: 1; position: relative; display: flex; align-items: flex-end; }}
 .fill {{ width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; }}
 .fill.val {{ background: {SERIES[0]}; opacity: .8; }}
@@ -582,9 +581,10 @@ details[open] .chev::after {{ content: 'Hide details ▴'; }}
 .feed {{ margin-top: 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.03); overflow: hidden; }}
 .feed-head {{ padding: 12px 20px 8px; color: #c3c2b7; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }}
 .feed-empty {{ padding: 4px 20px 12px; color: {MUTED}; font-size: 13px; }}
-.ev {{ display: grid; grid-template-columns: 112px 8px 64px minmax(0, 260px) minmax(0, 1fr); align-items: center; gap: 12px; padding: 7px 20px;
+.ev {{ display: grid; grid-template-columns: 44px 8px 64px minmax(0, 260px) minmax(0, 1fr); align-items: center; gap: 12px; padding: 7px 20px;
   border-top: 1px solid rgba(255,255,255,0.05); color: inherit; text-decoration: none; font-size: 13px; }}
 .ev[href]:hover {{ background: rgba(255,255,255,0.04); }}
+.day {{ padding: 10px 20px 4px; color: {MUTED}; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; border-top: 1px solid rgba(255,255,255,0.05); }}
 .ev .when {{ color: {MUTED}; font-feature-settings: 'tnum'; white-space: nowrap; }}
 .ev .dot {{ background: {MUTED}; }}
 .ev.l1 .dot {{ background: {WARNING}; }}
@@ -603,4 +603,5 @@ business_text(b, "", [named(CARDS_SQL, "cards"), named(FEED_SQL, "feed")], CONTE
 d = dashboard("homelab-cockpit", "Overview / Is everything OK?", "One card per thing worth checking when something feels off, each linking to its detailed dashboard",
               ["overview", "clickhouse"], [var_ds()], b.panels, time_from="now-1h")
 d["timepicker"] = {"hidden": True}
+d["templating"]["list"][0]["hide"] = 2
 write(d)
