@@ -173,6 +173,48 @@ CARDS = [
 ]
 CARDS_SQL = " UNION ALL ".join(CARDS)
 
+# What changed in the last day, newest first: one row per event, with its time in milliseconds. Alerts firing and
+# resolving are added in the browser, from Grafana's alert annotations
+EVENTS = "default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND Timestamp > now() - INTERVAL 1 DAY"
+LAST_DAY = "TimeUnix > now() - INTERVAL 1 DAY"
+CHANGES = "/d/k8s-changes-clickhouse"
+def event(t, kind, title, detail, level, link, source):
+    return (f"SELECT toInt64({t}) AS t, '{kind}' AS kind, toString({title}) AS title, toString({detail}) AS detail, toUInt8({level}) AS level, "
+            f"'{link}' AS link FROM ({source})")
+
+# Each change in a probe's result, with the time of the change before it, so a return to up knows when it went down
+PROBE_CHANGES = (f"SELECT probe, t, v, lagInFrame(t, 1, toDateTime(0)) OVER (PARTITION BY probe ORDER BY t ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pt FROM "
+                 f"(SELECT probe, t, v FROM (SELECT Attributes['probe'] AS probe, TimeUnix AS t, Value AS v, lagInFrame(Value, 1, -1) OVER "
+                 f"(PARTITION BY Attributes['probe'] ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pv FROM {T} WHERE {BB} "
+                 f"AND MetricName = 'probe_success' AND {LAST_DAY}) WHERE pv >= 0 AND v != pv)")
+OUTAGES = f"SELECT probe, t, dateDiff('second', pt, t) AS secs FROM ({PROBE_CHANGES}) WHERE v = 1 AND pt > toDateTime(0)"
+FEED = [
+    event("created * 1000", "Rollout", "concat(ns, '/', if(deployment = '', rs, deployment))", "'New revision rolled out'", 0, CHANGES,
+          f"SELECT r.ns AS ns, r.rs AS rs, r.created AS created, o.deployment AS deployment FROM (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, max(Value) AS created FROM {T} WHERE {KSM} AND MetricName = 'kube_replicaset_created' "
+          f"AND {NOW} GROUP BY ns, rs HAVING created > toUnixTimestamp(now() - INTERVAL 1 DAY)) AS r LEFT JOIN (SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, "
+          f"any(Attributes['owner_name']) AS deployment FROM {T} WHERE {KSM} AND MetricName = 'kube_replicaset_owner' AND {NOW} GROUP BY ns, rs) AS o USING (ns, rs)"),
+    event("toUnixTimestamp(Timestamp) * 1000", "Sync", "LogAttributes['name']", "replaceRegexpAll(LogAttributes['msg'], '([0-9a-f]{7})[0-9a-f]{33}', '\\\\1')",
+          "position(LogAttributes['msg'], 'succeeded') = 0", CHANGES,
+          f"SELECT * FROM {EVENTS} AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted'"),
+    event("toUnixTimestamp(t) * 1000", "Restart", "concat(ns, '/', pod)", "concat(container, ' restarted', if(n > 1, concat(' ', toString(n), ' times'), ''))", 1, CHANGES,
+          f"SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM "
+          f"(SELECT TimeUnix, Attributes, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM {T} WHERE {KSM} "
+          f"AND MetricName = 'kube_pod_container_status_restarts_total' AND {LAST_DAY} "
+          f"WINDOW w AS (PARTITION BY cityHash64(Attributes) ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) WHERE pt > toDateTime(0) AND Value > pv"),
+    # Warnings come in bursts, such as failed readiness checks while a pod starts, so one row per reason
+    event("toUnixTimestamp(last) * 1000", "Warning", "reason", "concat(toString(n), if(n = 1, ' event', ' events'), if(objects > 1, concat(' on ', toString(objects), ' objects'), ''), ' · latest ', latest)", 1, CHANGES,
+          f"SELECT LogAttributes['reason'] AS reason, max(Timestamp) AS last, count() AS n, uniqExact(LogAttributes['namespace'], LogAttributes['name']) AS objects, "
+          f"argMax(concat(LogAttributes['namespace'], '/', LogAttributes['name']), Timestamp) AS latest FROM {EVENTS} AND LogAttributes['type'] = 'Warning' GROUP BY reason"),
+    event("toUnixTimestamp(t) * 1000", "Probe", "probe", "concat('Down for ', toString(greatest(1, round(secs / 60))), ' min')", 1, "/d/services-uptime",
+          f"SELECT * FROM ({OUTAGES}) WHERE secs > 90"),
+    event("toUnixTimestamp(since) * 1000", "Probe", "probe", "'Down since this time'", 2, "/d/services-uptime",
+          f"SELECT probe, max(t) AS since FROM ({PROBE_CHANGES}) GROUP BY probe HAVING argMax(v, t) = 0"),
+    # A probe failing a single check now and then would flood the feed, so those are counted together
+    event("toUnixTimestamp(last) * 1000", "Probe", "'Single failed checks'", "concat(toString(n), if(n = 1, ' blip', ' blips'), ' · ', arrayStringConcat(probes, ', '))", 0, "/d/services-uptime",
+          f"SELECT max(t) AS last, count() AS n, groupUniqArray(probe) AS probes FROM ({OUTAGES}) WHERE secs <= 90 HAVING n > 0"),
+]
+FEED_SQL = "SELECT * FROM (" + " UNION ALL ".join(FEED) + ") ORDER BY t DESC LIMIT 40"
+
 # The banner's answer for each level, used by the template and again by the alerts strip when an alert raises the level
 ANSWERS = ["Yes, all good", "Mostly, a few things to look at", "No, something needs attention"]
 
@@ -180,6 +222,12 @@ HELPERS = f"const answers = {json.dumps(ANSWERS)};" + r"""
 const hb = context.handlebars;
 hb.registerHelper('word', (l) => ['OK', 'Check', 'Problem'][l] || '?');
 hb.registerHelper('answer', (l) => answers[l]);
+const when = (t) => {
+  const d = new Date(t);
+  const at = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? at : `Yesterday ${at}`;
+};
+hb.registerHelper('when', when);
 // An object rather than a number, because Handlebars' with skips its block for 0
 hb.registerHelper('worst', (rows) => ({ level: Math.max(0, ...(rows || []).map((r) => r.level)) }));
 hb.registerHelper('count', (rows, l) => (rows || []).filter((r) => r.level === l).length);
@@ -356,7 +404,60 @@ if (self.alerts) draw(self.alerts);
 load();
 """
 
-AFTER_RENDER = KEEP_OPEN + ALERTS + r"""
+# Alerts firing and resolving, from Grafana's alert annotations, merged into the feed by time. The newest rows stay in
+# view and the rest go under Show more
+FEED = r"""
+const feed = context.element.querySelector('.feed');
+const shown = 8;
+// The same as the template's when helper, which this code can't reach
+const when = (t) => {
+  const d = new Date(+t);
+  const at = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? at : `Yesterday ${at}`;
+};
+const labelsOf = (text) => {
+  const m = /\{(.*)\}/.exec(text || '');
+  if (!m) return {};
+  return Object.fromEntries(m[1].split(/, (?=[\w.]+=)/).map((p) => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]));
+};
+const alertRows = (notes) => notes
+  .filter((n) => n.newState.startsWith('Alerting') || (n.prevState.startsWith('Alerting') && n.newState.startsWith('Normal')))
+  .map((n) => {
+    const fired = n.newState.startsWith('Alerting');
+    const { alertname, grafana_folder, severity, ...rest } = labelsOf(n.text);
+    const level = fired ? (severity === 'critical' ? 2 : 1) : 0;
+    const row = el('a', `ev l${level} from-alerts`);
+    row.dataset.t = n.time;
+    const extra = Object.values(rest).join(' · ');
+    row.append(el('span', 'when', when(n.time)), el('span', 'dot'), el('span', 'kind', 'Alert'), el('span', 'ev-title', n.alertName || alertname || 'Alert'),
+      el('span', 'ev-detail', `${fired ? 'Fired' : 'Resolved'}${extra ? ` · ${extra}` : ''}`));
+    return row;
+  });
+const arrange = (notes) => {
+  if (!alive || !feed) return;
+  feed.querySelectorAll('.ev.from-alerts').forEach((r) => r.remove());
+  const rows = [...feed.querySelectorAll('.ev'), ...alertRows(notes)].sort((x, y) => y.dataset.t - x.dataset.t);
+  const [list, rest] = feed.querySelectorAll('.feed-list');
+  list.replaceChildren(...rows.slice(0, shown));
+  rest.replaceChildren(...rows.slice(shown));
+  const more = feed.querySelector('.feed-more');
+  more.hidden = rows.length <= shown;
+  more.querySelector('summary').textContent = `Show ${rows.length - shown} more`;
+  feed.querySelector('.feed-empty').hidden = rows.length > 0;
+};
+const loadFeed = async () => {
+  try {
+    self.notes = await call('GET', `/api/annotations?type=alert&from=${Date.now() - 864e5}&to=${Date.now()}&limit=500`);
+  } catch (e) {
+    self.notes = self.notes || [];
+  }
+  arrange(self.notes);
+};
+arrange(self.notes || []);
+loadFeed();
+"""
+
+AFTER_RENDER = KEEP_OPEN + ALERTS + FEED + r"""
 return () => {
   alive = false;
   cards.forEach((d) => d.removeEventListener('toggle', onToggle));
@@ -364,11 +465,11 @@ return () => {
 """
 
 CONTENT = """<div class="cockpit">
-{{#with (worst data)}}<div class="hero l{{level}}" data-level="{{level}}"><div class="ring"></div><div><div class="q">Is everything OK?</div>
+{{#with (worst data.[0])}}<div class="hero l{{level}}" data-level="{{level}}"><div class="ring"></div><div><div class="q">Is everything OK?</div>
 <div class="a">{{answer level}}</div><div class="why"></div></div></div>{{/with}}
 <div class="alerts"><div class="alerts-empty">Loading alerts…</div></div>
 <div class="cards">
-{{#each (ordered data)}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
+{{#each (ordered data.[0])}}<details class="card l{{level}}" data-key="{{key}}" data-level="{{level}}"{{#if level}} open{{/if}}>
 <summary><div class="top"><span class="title">{{title}}</span><span class="pill">{{word level}}</span></div>
 <div class="headline">{{headline}}</div><div class="detail">{{detail}}</div>
 {{#with (bars spark kind unit)}}<div class="spark">{{#each bars}}<span class="b"><span class="fill {{cls}}" style="height: {{h}}%"></span><span class="tip">{{tip}}</span></span>{{/each}}</div>
@@ -378,6 +479,11 @@ CONTENT = """<div class="cockpit">
 <a class="open" href="{{link}}">Open dashboard →</a></div>
 </details>
 {{/each}}
+</div>
+<div class="feed"><div class="feed-head">Changed in the last 24 hours</div>
+<div class="feed-empty">Nothing changed</div>
+<div class="feed-list">{{#each data.[1]}}<a class="ev l{{level}}" data-t="{{t}}" href="{{link}}"><span class="when">{{when t}}</span><span class="dot"></span><span class="kind">{{kind}}</span><span class="ev-title">{{title}}</span><span class="ev-detail">{{detail}}</span></a>{{/each}}</div>
+<details class="feed-more" data-key="feed-more" data-level="0" hidden><summary></summary><div class="feed-list"></div></details>
 </div>
 </div>"""
 
@@ -458,10 +564,27 @@ details[open] .chev::after {{ content: 'Hide details ▴'; }}
 .btn {{ font: inherit; font-size: 12px; color: #f0efec; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 3px 10px; cursor: pointer; }}
 .btn:hover {{ background: rgba(255,255,255,0.12); }}
 .btn:disabled {{ opacity: .5; cursor: default; }}
+.feed {{ margin-top: 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.03); overflow: hidden; }}
+.feed-head {{ padding: 12px 20px 8px; color: #c3c2b7; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }}
+.feed-empty {{ padding: 4px 20px 12px; color: {MUTED}; font-size: 13px; }}
+.ev {{ display: grid; grid-template-columns: 112px 8px 64px minmax(0, 260px) minmax(0, 1fr); align-items: center; gap: 12px; padding: 7px 20px;
+  border-top: 1px solid rgba(255,255,255,0.05); color: inherit; text-decoration: none; font-size: 13px; }}
+.ev[href]:hover {{ background: rgba(255,255,255,0.04); }}
+.ev .when {{ color: {MUTED}; font-feature-settings: 'tnum'; white-space: nowrap; }}
+.ev .dot {{ background: {MUTED}; }}
+.ev.l1 .dot {{ background: {WARNING}; }}
+.ev.l2 .dot {{ background: {CRITICAL}; }}
+.ev .kind {{ color: {MUTED}; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }}
+.ev-title {{ color: #f0efec; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.ev-detail {{ color: #a9a89f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.feed-more summary {{ list-style: none; cursor: pointer; padding: 9px 20px; color: {SERIES[0]}; font-size: 12px; border-top: 1px solid rgba(255,255,255,0.05); }}
+.feed-more summary::-webkit-details-marker {{ display: none; }}
+.feed-more[open] summary {{ color: {MUTED}; }}
 """
 
 b = Builder()
-business_text(b, "", [named(CARDS_SQL, "cards")], CONTENT, STYLES, 0, 0, 24, 30, helpers=HELPERS, after_render=AFTER_RENDER, mode="allRows", empty="No data yet")
+business_text(b, "", [named(CARDS_SQL, "cards"), named(FEED_SQL, "feed")], CONTENT, STYLES, 0, 0, 24, 48, helpers=HELPERS, after_render=AFTER_RENDER, mode="data",
+              empty="No data yet")
 d = dashboard("homelab-cockpit", "Overview / Is everything OK?", "One card per thing worth checking when something feels off, each linking to its detailed dashboard",
               ["overview", "clickhouse"], [var_ds()], b.panels, time_from="now-1h")
 d["timepicker"] = {"hidden": True}
