@@ -27,6 +27,23 @@ spec:
               resources:
                 {{- toYaml . | nindent 16 }}
   {{- end }}
+  # The local-path provisioner creates the volume's top directory as root, which ClickHouse warns about every half hour.
+  # fsGroup doesn't apply to its host-path volumes, so the directory is handed to ClickHouse's user before it starts
+  podTemplate:
+    initContainers:
+      - name: own-data-directory
+        image: "{{ .Values.clickhouse.image.repository }}:{{ .Values.clickhouse.image.tag }}"
+        command: ["chown", "101:101", "/var/lib/clickhouse"]
+        securityContext:
+          runAsUser: 0
+          runAsNonRoot: false
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+            add: ["CHOWN"]
+        volumeMounts:
+          - name: clickhouse-storage-volume
+            mountPath: /var/lib/clickhouse
   dataVolumeClaimSpec:
     storageClassName: {{ .Values.clickhouse.storageClass }}
     accessModes:
