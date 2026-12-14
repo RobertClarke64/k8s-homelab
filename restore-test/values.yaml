@@ -11,4 +11,4 @@ schedule: "0 5 * * 0"
 
 # kubectl, jq and bash, matching the cluster's Kubernetes version
 # renovate: datasource=docker
-image: alpine/k8s:1.35.9
+image: alpine/k8s:1.37.4
