@@ -57,6 +57,21 @@ def ago(seconds):
 PROBES_NOW = f"SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS s FROM {T} WHERE {BB} AND MetricName IN ('probe_success', 'probe_duration_seconds') AND {NOW} GROUP BY probe"
 LAST_FAILURE = ago("dateDiff('second', maxIf(TimeUnix, Value = 0), now())")
 SPEEDTEST_AGO = ago("toUnixTimestamp(now()) - argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_speedtest_rundate_seconds')")
+# Each Postgres cluster's backups, from the Barman Cloud plugin's metrics; has is 0 for a cluster without them. CNPG's own
+# backup metrics stay at 0 with the plugin, and its WAL archiver reports success even when there's nowhere to archive to,
+# so neither shows whether a cluster is backed up
+PG_BACKUPS = (f"SELECT u.ns AS ns, p.has AS has, p.last AS last, p.failed AS failed, p.first AS first, w.f AS f, w.a AS a FROM "
+              f"(SELECT DISTINCT Attributes['namespace'] AS ns FROM {T} WHERE MetricName = 'cnpg_collector_up' AND {NOW}) AS u LEFT JOIN "
+              f"(SELECT Attributes['namespace'] AS ns, 1 AS has, "
+              f"argMaxIf(Value, TimeUnix, MetricName = 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp') AS last, "
+              f"argMaxIf(Value, TimeUnix, MetricName = 'barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp') AS failed, "
+              f"argMaxIf(Value, TimeUnix, MetricName = 'barman_cloud_cloudnative_pg_io_first_recoverability_point') AS first FROM {T} "
+              f"WHERE MetricName LIKE 'barman_cloud_cloudnative_pg_io_%' AND {NOW} GROUP BY ns) AS p USING (ns) LEFT JOIN "
+              f"(SELECT Attributes['namespace'] AS ns, argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, "
+              f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
+              f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns) AS w USING (ns)")
+# A backed-up cluster needs a look when archiving fails, its last backup failed, or the nightly backup is over a day and a half old
+PG_PROBLEM = "((f >= 0 AND f < a) OR failed > last OR toUnixTimestamp(now()) - last > 129600)"
 CARDS = [
     card("services", "Services", "if(down > 0, 2, 0)", "if(down > 0, concat(toString(down), ' down'), concat('All ', toString(total), ' up'))",
          "if(down > 0, arrayStringConcat(names, ', '), 'Every public address answered its last check')", "services-status",
@@ -106,18 +121,16 @@ CARDS = [
                          f"(3, 'Next run', if(next > toUnixTimestamp(now()), concat('in ', toString(intDiv(toUInt64(next - toUnixTimestamp(now())), 3600)), ' h'), 'Not scheduled'), toUInt8(next <= toUnixTimestamp(now()))), "
                          f"(4, 'Size', formatReadableSize(mib * 1048576), toUInt8(0))] AS r")),
     card("pg-backup", "Postgres backups", "if(failing > 0, 1, 0)",
-         "if(failing > 0, concat(toString(failing), ' failing'), 'Archiving')",
-         "if(failing > 0, concat('WAL archiving is failing for ', arrayStringConcat(names, ', ')), concat('WAL archiving is working for all ', toString(total), ' clusters'))",
+         "if(failing > 0, concat(toString(failing), ' failing'), concat(toString(covered), ' of ', toString(total), ' backed up'))",
+         "concat(if(covered > 0, concat('Newest backup ', " + ago("toUnixTimestamp(now()) - newest") + "), 'No backups yet'), "
+         "if(empty(uncovered), '', concat(' · ', arrayStringConcat(uncovered, ', '), if(length(uncovered) = 1, ' has', ' have'), ' no backups')))",
          "postgres-clickhouse",
-         f"SELECT countIf(f >= 0 AND f < a) AS failing, groupArrayIf(ns, f >= 0 AND f < a) AS names, count() AS total FROM (SELECT Attributes['namespace'] AS ns, "
-         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, "
-         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
-         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)",
-         breakdown=items(f"SELECT ns AS ord, ns AS label, if(f >= 0 AND f < a, concat('Failing since ', {ago('f')}), concat('Last WAL archived ', {ago('a')})) AS value, "
-                         f"if(f >= 0 AND f < a, 1, 0) AS level, concat('/d/postgres-clickhouse?var-cluster=', encodeURLComponent(ns)) AS link FROM (SELECT Attributes['namespace'] AS ns, "
-                         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_failure') AS f, "
-                         f"argMaxIf(Value, TimeUnix, MetricName = 'cnpg_pg_stat_archiver_seconds_since_last_archival') AS a FROM {T} "
-                         f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns)", links=True),
+         f"SELECT countIf(has = 1) AS covered, count() AS total, countIf(has = 1 AND {PG_PROBLEM}) AS failing, groupArrayIf(ns, has = 0) AS uncovered, "
+         f"max(last) AS newest FROM ({PG_BACKUPS})",
+         breakdown=items(f"SELECT ns AS ord, ns AS label, multiIf(has = 0, 'Not backed up', f >= 0 AND f < a, concat('WAL archiving failing since ', {ago('f')}), "
+                         f"failed > last, concat('Last backup failed ', {ago('toUnixTimestamp(now()) - failed')}), "
+                         f"concat('Backed up ', {ago('toUnixTimestamp(now()) - last')}, ' · restorable back to ', formatDateTime(toDateTime(first), '%e %b'))) AS value, "
+                         f"if(has = 0 OR {PG_PROBLEM}, 1, 0) AS level, concat('/d/postgres-clickhouse?var-cluster=', encodeURLComponent(ns)) AS link FROM ({PG_BACKUPS})", links=True),
          spark=(f"SELECT h, sum(d) AS v FROM (SELECT {HOUR}, max(Value) - min(Value) AS d FROM {T} WHERE MetricName = 'cnpg_pg_stat_archiver_archived_count' AND {DAY} "
                 f"GROUP BY h, Attributes['namespace']) GROUP BY h", "value", "WAL file archived|WAL files archived", "WAL files archived, last 24 h")),
     card("storage", "Storage", "multiIf(smart_bad > 0, 2, fullest > 0.85 OR hottest > 50, 1, 0)",
