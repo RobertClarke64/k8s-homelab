@@ -11,12 +11,16 @@ NE = "ServiceName = 'prometheus-node-exporter' AND Attributes['node'] != ''"
 HA = "ServiceName = 'homeassistant'"
 UP = "ServiceName = 'unpoller'"
 
+DAY = "TimeUnix > toStartOfHour(now()) - INTERVAL 23 HOUR"
+HOUR = "toDateTime(toStartOfHour(TimeUnix)) AS h"
+
 def card(key, title, level, headline, detail, link, source, breakdown="''", spark=None):
     """One card: level 0 is fine, 1 needs a look, 2 is a problem. breakdown is shown when the card is opened, and spark is an
     optional (per_hour_sql, kind, unit, label[, dashboard]) sparkline of the last 24 hours; kind fail draws non-zero hours as failures,
-    unit is singular|plural, and clicking a bar opens that hour on the dashboard, the card's own unless one is given."""
+    and kind checks takes outage/blip counts from probe_hours. unit is singular|plural, and clicking a bar opens that hour on the
+    dashboard, the card's own unless one is given."""
     sql, kind, unit, label, *rest = spark or ("", "", "", "")
-    bars = hourly(sql) if sql else "''"
+    bars = hourly(sql, packed=kind == "checks") if sql else "''"
     spark_link = f"/d/{rest[0] if rest else link}"
     return (f"SELECT '{key}' AS key, '{title}' AS title, toUInt8({level}) AS level, toString({headline}) AS headline, toString({detail}) AS detail, "
             f"'/d/{link}' AS link, toString({breakdown}) AS items, toString({bars}) AS spark, '{kind}' AS kind, '{unit}' AS unit, "
@@ -29,19 +33,27 @@ def items(rows, links=False):
     return (f"(SELECT arrayStringConcat(arrayMap(r -> concat(r.2, char(31), r.3, char(31), toString(r.4), char(31), r.5), arraySort(r -> r.1, "
             f"groupArray((ord, toString(label), toString(value), toUInt8(level), {link})))), char(30)) FROM ({rows}))")
 
-def hourly(per_hour):
-    """24 hourly values from rows of (h, v), oldest first and comma-separated, with a blank for an hour with no data."""
+def hourly(per_hour, packed=False):
+    """24 hourly values from rows of (h, v), oldest first and comma-separated, with a blank for an hour with no data. A packed v
+    is already a string."""
     at = "toStartOfHour(now()) - toIntervalHour(23 - i)"
-    return (f"(SELECT arrayStringConcat(arrayMap(i -> if(mapContains(m, {at}), toString(round(m[{at}], 2)), ''), range(24)), ',') "
-            f"FROM (SELECT mapFromArrays(groupArray(h), groupArray(toFloat64(v))) AS m FROM ({per_hour})))")
+    value, cell = ("v", f"m[{at}]") if packed else ("toFloat64(v)", f"toString(round(m[{at}], 2))")
+    return (f"(SELECT arrayStringConcat(arrayMap(i -> if(mapContains(m, {at}), {cell}, ''), range(24)), ',') "
+            f"FROM (SELECT mapFromArrays(groupArray(h), groupArray({value})) AS m FROM ({per_hour})))")
+
+def probe_hours(where):
+    """Failed checks per hour as outage/blips: a failure next to another for the same probe is part of an outage, and one on
+    its own is a blip, as in the feed."""
+    return (f"SELECT h, concat(toString(countIf(ok = 0 AND (before = 0 OR after = 0))), '/', toString(countIf(ok = 0 AND before != 0 AND after != 0))) AS v "
+            f"FROM (SELECT {HOUR}, Value AS ok, lagInFrame(Value, 1, 1) OVER w AS before, leadInFrame(Value, 1, 1) OVER w AS after FROM {T} "
+            f"WHERE {BB} AND MetricName = 'probe_success' AND {where} AND {DAY} "
+            f"WINDOW w AS (PARTITION BY Attributes['probe'] ORDER BY TimeUnix ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)) GROUP BY h")
 
 def ago(seconds):
     s = f"toUInt64(greatest(0, {seconds}))"
     return (f"multiIf({s} < 60, 'just now', {s} < 3600, concat(toString(intDiv({s}, 60)), ' min ago'), {s} < 86400, concat(toString(intDiv({s}, 3600)), ' h ago'), "
             f"{s} < 172800, '1 day ago', concat(toString(intDiv({s}, 86400)), ' days ago'))")
 
-DAY = "TimeUnix > toStartOfHour(now()) - INTERVAL 23 HOUR"
-HOUR = "toDateTime(toStartOfHour(TimeUnix)) AS h"
 PROBES_NOW = f"SELECT Attributes['probe'] AS probe, argMaxIf(Value, TimeUnix, MetricName = 'probe_success') AS up, argMaxIf(Value, TimeUnix, MetricName = 'probe_duration_seconds') AS s FROM {T} WHERE {BB} AND MetricName IN ('probe_success', 'probe_duration_seconds') AND {NOW} GROUP BY probe"
 LAST_FAILURE = ago("dateDiff('second', maxIf(TimeUnix, Value = 0), now())")
 SPEEDTEST_AGO = ago("toUnixTimestamp(now()) - argMaxIf(Value, TimeUnix, MetricName = 'unpoller_device_speedtest_rundate_seconds')")
@@ -50,8 +62,7 @@ CARDS = [
          "if(down > 0, arrayStringConcat(names, ', '), 'Every public address answered its last check')", "services-status",
          f"SELECT countIf(up = 0) AS down, count() AS total, groupArrayIf(probe, up = 0) AS names FROM ({PROBES_NOW}) WHERE probe != 'vpn'",
          breakdown=items(f"SELECT (up, -s) AS ord, probe AS label, if(up = 0, 'Down', concat(toString(round(s * 1000)), ' ms')) AS value, if(up = 0, 2, 0) AS level FROM ({PROBES_NOW}) WHERE probe != 'vpn'"),
-         spark=(f"SELECT {HOUR}, countIf(Value = 0) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] != 'vpn' AND {DAY} GROUP BY h",
-                "fail", "failed check|failed checks", "Failed checks, last 24 h", "services-uptime")),
+         spark=(probe_hours("Attributes['probe'] != 'vpn'"), "checks", "failed check|failed checks", "Failed checks, last 24 h", "services-uptime")),
     card("vpn", "VPN tunnel", "if(up = 1, 0, 2)", "if(up = 1, 'Up', 'Down')",
          "if(up = 1, concat('Answered through the tunnel in ', toString(round(s * 1000)), ' ms'), 'Traffic through binhex-qbittorrentvpn is hanging; its WireGuard config may have expired')",
          "services-uptime", f"SELECT any(up) AS up, any(s) AS s FROM ({PROBES_NOW}) WHERE probe = 'vpn'",
@@ -59,8 +70,7 @@ CARDS = [
                          f"SELECT 2, 'Failed checks in 24 h', toString(countIf(Value = 0)), if(countIf(Value = 0) > 0, 1, 0) FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] = 'vpn' AND {DAY} UNION ALL "
                          f"SELECT 3, 'Last failure', if(countIf(Value = 0) = 0, 'None in 24 h', {LAST_FAILURE}), 0 FROM {T} "
                          f"WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] = 'vpn' AND {DAY}"),
-         spark=(f"SELECT {HOUR}, countIf(Value = 0) AS v FROM {T} WHERE {BB} AND MetricName = 'probe_success' AND Attributes['probe'] = 'vpn' AND {DAY} GROUP BY h",
-                "fail", "failed check|failed checks", "Failed checks, last 24 h")),
+         spark=(probe_hours("Attributes['probe'] = 'vpn'"), "checks", "failed check|failed checks", "Failed checks, last 24 h")),
     card("kubernetes", "Kubernetes", "multiIf(not_ready > 0, 2, stuck > 0 OR apps_bad > 0, 1, 0)",
          "multiIf(not_ready > 0, concat(toString(not_ready), ' node(s) not ready'), stuck > 0, concat(toString(stuck), ' pod(s) not running'), apps_bad > 0, concat(toString(apps_bad), ' app(s) need syncing'), 'Healthy')",
          "concat(toString(nodes), ' nodes · ', toString(running), ' pods running · ', toString(apps), ' Argo CD apps')", "k8s-workloads-clickhouse",
@@ -247,13 +257,16 @@ hb.registerHelper('breakdown', (s) => (s || '').split('\x1e').filter(Boolean).ma
   return { label, value, level: +level, link };
 }));
 const compact = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : `${Math.round(v * 10) / 10}`);
-// 24 hourly bars, oldest first. A fail sparkline draws hours with failures in red and clean hours as a short green tick.
+// 24 hourly bars, oldest first. A fail sparkline draws hours with failures in red and clean hours as a short green tick; a
+// checks one draws hours with an outage in red, scaled to the outage's failed checks, and hours with only blips as a short amber mark.
 // The last bar is the hour in progress, drawn fainter. Each bar links to its hour on the given dashboard
 hb.registerHelper('bars', (s, kind, units, link) => {
   if (!s) return null;
   const [one, many] = units.split('|');
-  const values = s.split(',').map((v) => (v === '' ? null : +v));
-  const max = Math.max(0, ...values.filter((v) => v !== null));
+  const checks = kind === 'checks';
+  const values = s.split(',').map((v) => (v === '' ? null : checks ? v.split('/').map(Number) : +v));
+  const max = Math.max(0, ...values.filter((v) => v !== null).map((v) => (checks ? v[0] : v)));
+  const count = (n) => `${compact(n)} ${n === 1 ? one : many}`;
   const hour = new Date();
   hour.setMinutes(0, 0, 0);
   return { bars: values.map((v, i) => {
@@ -261,6 +274,12 @@ hb.registerHelper('bars', (s, kind, units, link) => {
     const at = new Date(start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const href = `${link}${link.includes('?') ? '&' : '?'}from=${start}&to=${start + 3600e3}`;
     if (v === null) return { href, cls: 'gap', h: 100, tip: `${at} · no data` };
+    if (checks) {
+      const [outage, blips] = v;
+      const also = blips ? `, plus ${blips} single` : '';
+      if (outage) return { href, cls: 'bad', h: Math.max(35, (outage / max) * 100), tip: `${at} · outage, ${count(outage)}${also}` };
+      return blips ? { href, cls: 'blip', h: 30, tip: `${at} · ${count(blips)}, none in a row` } : { href, cls: 'ok', h: 14, tip: `${at} · none` };
+    }
     if (kind === 'fail') return v > 0 ? { href, cls: 'bad', h: Math.max(35, (v / max) * 100), tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` } : { href, cls: 'ok', h: 14, tip: `${at} · none` };
     return { href, cls: 'val', h: max ? Math.max(6, (v / max) * 100) : 6, tip: `${at} · ${compact(v)} ${v === 1 ? one : many}` };
   }).map((b, i, all) => (i === all.length - 1 ? { ...b, cls: `${b.cls} now`, tip: `${b.tip} so far` } : b)) };
@@ -536,6 +555,7 @@ STYLES = f"""
 .fill.val {{ background: {SERIES[0]}; opacity: .8; }}
 .fill.ok {{ background: {GOOD}; opacity: .55; }}
 .fill.bad {{ background: {CRITICAL}; }}
+.fill.blip {{ background: {WARNING}; opacity: .7; }}
 .fill.gap {{ background: repeating-linear-gradient(135deg, rgba(255,255,255,0.07) 0 2px, transparent 2px 5px); }}
 .fill.now {{ opacity: .4; }}
 .b:hover .fill {{ opacity: 1; filter: brightness(1.25); }}
