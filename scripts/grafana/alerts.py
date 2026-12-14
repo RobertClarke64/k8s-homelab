@@ -35,9 +35,17 @@ GROUPS = {
              "lt", 1, "{{ $labels.probe }} is down", "Every probe of {{ $labels.probe }} has failed for 5 minutes: a timeout, a connection or TLS error, or a server error.",
              "critical", wait="0s", dashboard="services-uptime"),
         rule("certificate-expiring", "Certificate expiring",
-             "SELECT (min(Value) - toUnixTimestamp(now())) / 86400 AS value FROM " + T + " WHERE ServiceName LIKE 'integrations/blackbox/%' "
-             "AND MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore' AND TimeUnix > now() - INTERVAL 10 MINUTE",
-             "lt", 14, "A TLS certificate expires in {{ printf \"%.0f\" $values.A.Value }} days",
+             # One row per certificate, named by the names it covers, from each probe's latest successful TLS check. A failed
+             # check reports an expiry of 0, so those are skipped; so are probes marked certificate: ignore, whose
+             # certificates aren't ours
+             "SELECT c.names AS certificate, (min(e.expiry) - toUnixTimestamp(now())) / 86400 AS value FROM "
+             "(SELECT Attributes['probe'] AS probe, argMax(Value, TimeUnix) AS expiry FROM " + T + " WHERE ServiceName LIKE 'integrations/blackbox/%' "
+             "AND MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore' AND Value > 0 "
+             "AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY probe) AS e INNER JOIN "
+             "(SELECT Attributes['probe'] AS probe, argMax(Attributes['subjectalternative'], TimeUnix) AS names FROM " + T + " "
+             "WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_ssl_last_chain_info' AND TimeUnix > now() - INTERVAL 10 MINUTE "
+             "GROUP BY probe) AS c USING (probe) GROUP BY certificate",
+             "lt", 14, "The certificate for {{ $labels.certificate }} expires in {{ printf \"%.0f\" $values.A.Value }} days",
              "cert-manager normally renews 30 days ahead, so a certificate this close to expiry means renewal is failing.", "warning", wait="1h",
              no_data="Alerting", dashboard="services-uptime"),
     ],

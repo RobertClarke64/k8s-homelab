@@ -86,7 +86,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT (min(Value) - toUnixTimestamp(now())) / 86400 AS value FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore' AND TimeUnix > now() - INTERVAL 10 MINUTE",
+          "rawSql": "SELECT c.names AS certificate, (min(e.expiry) - toUnixTimestamp(now())) / 86400 AS value FROM (SELECT Attributes['probe'] AS probe, argMax(Value, TimeUnix) AS expiry FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_ssl_earliest_cert_expiry' AND Attributes['certificate'] != 'ignore' AND Value > 0 AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY probe) AS e INNER JOIN (SELECT Attributes['probe'] AS probe, argMax(Attributes['subjectalternative'], TimeUnix) AS names FROM default.otel_metrics_gauge WHERE ServiceName LIKE 'integrations/blackbox/%' AND MetricName = 'probe_ssl_last_chain_info' AND TimeUnix > now() - INTERVAL 10 MINUTE GROUP BY probe) AS c USING (probe) GROUP BY certificate",
           "intervalMs": 60000,
           "maxDataPoints": 43200
         }
@@ -126,7 +126,7 @@
       "severity": "warning"
     },
     "annotations": {
-      "summary": "A TLS certificate expires in {{ printf \"%.0f\" $values.A.Value }} days",
+      "summary": "The certificate for {{ $labels.certificate }} expires in {{ printf \"%.0f\" $values.A.Value }} days",
       "description": "cert-manager normally renews 30 days ahead, so a certificate this close to expiry means renewal is failing.",
       "dashboard_url": "https://grafana.robertclarke.co.uk/d/services-uptime"
     }
