@@ -59,9 +59,11 @@ cluster:
         enabled: false
       prometheusRule:
         enabled: false
-    instances: 1
+    # Two while the database moves to the SSD: CNPG builds the second copy on the new storage class. Back to one
+    # once that copy is promoted
+    instances: 2
     storage:
-      storageClass: unraid-nfs-named
+      storageClass: unraid-nfs-fast
       size: 8Gi
     initdb:
       database: recipes

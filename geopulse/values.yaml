@@ -62,9 +62,11 @@ cluster:
       enabled: true
       prometheusRule:
         enabled: false
-    instances: 1
+    # Two while the database moves to the SSD: CNPG builds the second copy on the new storage class. Back to one
+    # once that copy is promoted
+    instances: 2
     storage:
-      storageClass: unraid-nfs-named
+      storageClass: unraid-nfs-fast
   type: postgis
   # Backed up to Backblaze B2 by the Barman Cloud plugin: WAL as it's written and a base backup every night, kept for 30
   # days. Each cluster gets its own folder under cnpg/ in the bucket
