@@ -7,7 +7,8 @@ KSM = "ServiceName = 'kube-state-metrics'"
 NS = "Attributes['namespace'] IN (${namespace:singlequote})"
 SEL = f"{KSM} AND {NS}"
 EVENTS = "default.otel_logs"
-EV = "LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp)"
+# Kubernetes events, matched through LogAttributeItems' text index rather than a lookup in the LogAttributes map
+EV = "has(LogAttributeItems, 'job=loki.source.kubernetes_events') AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp)"
 CAD = "ServiceName = 'cadvisor_k8s_pods' AND Attributes['container'] NOT IN ('', 'POD')"
 
 def latest_by(metric, keys, cond="1"):
@@ -42,7 +43,7 @@ b.stat("Claims not bound",
        f"SELECT countIf(v = 1) FROM (SELECT Attributes['namespace'] AS ns, Attributes['persistentvolumeclaim'] AS pvc, Attributes['phase'] AS phase, argMax(Value, TimeUnix) AS v "
        f"FROM {TABLE} WHERE {SEL} AND MetricName = 'kube_persistentvolumeclaim_status_phase' AND Attributes['phase'] != 'Bound' AND {LATEST} GROUP BY ns, pvc, phase)",
        "none", 17, y, w=3, thresholds=red_above(1), desc="PersistentVolumeClaims that are Pending or Lost")
-b.stat("Warning events", f"SELECT count() FROM {EVENTS} WHERE {EV} AND LogAttributes['type'] = 'Warning'", "none", 20, y,
+b.stat("Warning events", f"SELECT count() FROM {EVENTS} WHERE {EV} AND has(LogAttributeItems, 'type=Warning')", "none", 20, y,
        thresholds=steps((None, "green"), (1, "orange")), desc="In the time range")
 y += 4
 b.table("Unhealthy pods",
@@ -86,7 +87,7 @@ y += 10
 
 b.row("Events", y); y += 1
 b.ts("Warning events by reason",
-     f"SELECT $__timeInterval(Timestamp) AS t, LogAttributes['reason'] AS g, count() AS value FROM {EVENTS} WHERE {EV} AND LogAttributes['type'] = 'Warning' GROUP BY t, g ORDER BY t",
+     f"SELECT $__timeInterval(Timestamp) AS t, LogAttributes['reason'] AS g, count() AS value FROM {EVENTS} WHERE {EV} AND has(LogAttributeItems, 'type=Warning') GROUP BY t, g ORDER BY t",
      "none", 0, y, w=8, bars=True, legend_calcs=("sum",), interval="5m")
 b.table("Recent events",
         f"SELECT Timestamp AS time, LogAttributes['type'] AS type, LogAttributes['namespace'] AS namespace, concat(LogAttributes['kind'], '/', LogAttributes['name']) AS object, "

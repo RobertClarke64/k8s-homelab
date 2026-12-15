@@ -5,7 +5,9 @@ from style import *
 
 KSM = "ServiceName = 'kube-state-metrics'"
 EV = "default.otel_logs"
-EVENT = "LogAttributes['job'] LIKE '%kubernetes_events%'"
+# Kubernetes events, matched through LogAttributeItems ("key=value" strings), which has a text index, so only the
+# granules holding events are read. Looking the same keys up in the LogAttributes map reads every log line in the range
+EVENT = "has(LogAttributeItems, 'job=loki.source.kubernetes_events')"
 KINDS = ["Rollouts", "Syncs", "Restarts", "Warnings"]
 
 # Each ReplicaSet still on the cluster, with its Deployment and creation time. Deployments keep old ReplicaSets for
@@ -16,10 +18,10 @@ ROLLOUTS = (f"SELECT r.ns AS ns, o.deployment AS deployment, r.rs AS rs, toDateT
             f"(SELECT Attributes['namespace'] AS ns, Attributes['replicaset'] AS rs, any(Attributes['owner_name']) AS deployment FROM {TABLE} "
             f"WHERE {KSM} AND MetricName = 'kube_replicaset_owner' AND {LATEST} GROUP BY ns, rs) AS o USING (ns, rs) "
             f"WHERE r.created BETWEEN toUnixTimestamp($__fromTime) AND toUnixTimestamp($__toTime)")
-SYNCS = (f"SELECT Timestamp AS t, LogAttributes['name'] AS app, LogAttributes['msg'] AS msg FROM {EV} WHERE {EVENT} AND LogAttributes['kind'] = 'Application' "
-         f"AND LogAttributes['reason'] = 'OperationCompleted' AND $__timeFilter(Timestamp)")
+SYNCS = (f"SELECT Timestamp AS t, LogAttributes['name'] AS app, LogAttributes['msg'] AS msg FROM {EV} WHERE {EVENT} AND has(LogAttributeItems, 'kind=Application') "
+         f"AND has(LogAttributeItems, 'reason=OperationCompleted') AND $__timeFilter(Timestamp)")
 WARNINGS = (f"SELECT Timestamp AS t, LogAttributes['namespace'] AS ns, LogAttributes['kind'] AS object_kind, LogAttributes['name'] AS name, "
-            f"LogAttributes['reason'] AS reason, LogAttributes['msg'] AS msg FROM {EV} WHERE {EVENT} AND LogAttributes['type'] = 'Warning' AND $__timeFilter(Timestamp)")
+            f"LogAttributes['reason'] AS reason, LogAttributes['msg'] AS msg FROM {EV} WHERE {EVENT} AND has(LogAttributeItems, 'type=Warning') AND $__timeFilter(Timestamp)")
 # Each rise in a container's restart count, with the time it was seen
 RESTARTS = (f"SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM "
             f"(SELECT TimeUnix, Attributes, Value, lagInFrame(Value) OVER w AS pv, lagInFrame(TimeUnix) OVER w AS pt FROM {TABLE} WHERE {KSM} "

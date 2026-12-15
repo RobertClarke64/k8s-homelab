@@ -491,7 +491,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT count() FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND LogAttributes['type'] = 'Warning'"
+          "rawSql": "SELECT count() FROM default.otel_logs WHERE has(LogAttributeItems, 'job=loki.source.kubernetes_events') AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND has(LogAttributeItems, 'type=Warning')"
         }
       ],
       "fieldConfig": {
@@ -818,7 +818,7 @@
           "editorType": "sql",
           "format": 0,
           "queryType": "timeseries",
-          "rawSql": "SELECT $__timeInterval(Timestamp) AS t, LogAttributes['reason'] AS g, count() AS value FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND LogAttributes['type'] = 'Warning' GROUP BY t, g ORDER BY t"
+          "rawSql": "SELECT $__timeInterval(Timestamp) AS t, LogAttributes['reason'] AS g, count() AS value FROM default.otel_logs WHERE has(LogAttributeItems, 'job=loki.source.kubernetes_events') AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND has(LogAttributeItems, 'type=Warning') GROUP BY t, g ORDER BY t"
         }
       ],
       "fieldConfig": {
@@ -880,7 +880,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT Timestamp AS time, LogAttributes['type'] AS type, LogAttributes['namespace'] AS namespace, concat(LogAttributes['kind'], '/', LogAttributes['name']) AS object, LogAttributes['reason'] AS reason, LogAttributes['msg'] AS message FROM default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND LogAttributes['type'] IN (${event_type:singlequote}) ORDER BY Timestamp DESC LIMIT 200"
+          "rawSql": "SELECT Timestamp AS time, LogAttributes['type'] AS type, LogAttributes['namespace'] AS namespace, concat(LogAttributes['kind'], '/', LogAttributes['name']) AS object, LogAttributes['reason'] AS reason, LogAttributes['msg'] AS message FROM default.otel_logs WHERE has(LogAttributeItems, 'job=loki.source.kubernetes_events') AND LogAttributes['namespace'] IN (${namespace:singlequote}) AND $__timeFilter(Timestamp) AND LogAttributes['type'] IN (${event_type:singlequote}) ORDER BY Timestamp DESC LIMIT 200"
         }
       ],
       "fieldConfig": {

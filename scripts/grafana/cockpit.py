@@ -218,7 +218,8 @@ CARDS_SQL = " UNION ALL ".join(CARDS)
 
 # What changed in the last day, newest first: one row per event, with its time in milliseconds. Alerts firing and
 # resolving are added in the browser, from Grafana's alert annotations
-EVENTS = "default.otel_logs WHERE LogAttributes['job'] LIKE '%kubernetes_events%' AND Timestamp > now() - INTERVAL 1 DAY"
+# Kubernetes events, matched through LogAttributeItems' text index, like the restore test's results
+EVENTS = "default.otel_logs WHERE has(LogAttributeItems, 'job=loki.source.kubernetes_events') AND Timestamp > now() - INTERVAL 1 DAY"
 LAST_DAY = "TimeUnix > now() - INTERVAL 1 DAY"
 CHANGES = "'/d/k8s-changes-clickhouse'"
 UPTIME = "'/d/services-uptime'"
@@ -252,7 +253,7 @@ FEED = [
           f"extract(latest, '[0-9a-f]{{40}}') AS sha FROM (SELECT app, ts, msg, sum(starts) OVER (PARTITION BY app ORDER BY ts ROWS UNBOUNDED PRECEDING) AS run FROM "
           f"(SELECT app, ts, msg, if(ts - lagInFrame(ts, 1, 0) OVER (PARTITION BY app ORDER BY ts ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) > 3600, 1, 0) AS starts FROM "
           f"(SELECT LogAttributes['name'] AS app, toUnixTimestamp(Timestamp) AS ts, LogAttributes['msg'] AS msg FROM {EVENTS} "
-          f"AND LogAttributes['kind'] = 'Application' AND LogAttributes['reason'] = 'OperationCompleted'))) GROUP BY app, run"),
+          f"AND has(LogAttributeItems, 'kind=Application') AND has(LogAttributeItems, 'reason=OperationCompleted')))) GROUP BY app, run"),
     event("toUnixTimestamp(t) * 1000", "Restart", "concat(ns, '/', pod)", "concat(container, ' restarted', if(n > 1, concat(' ', toString(n), ' times'), ''))", 1,
           "concat('/d/k8s-workloads-clickhouse?var-namespace=', encodeURLComponent(ns))",
           f"SELECT TimeUnix AS t, Attributes['namespace'] AS ns, Attributes['pod'] AS pod, Attributes['container'] AS container, Value - pv AS n FROM "
@@ -262,7 +263,7 @@ FEED = [
     # Warnings come in bursts, such as failed readiness checks while a pod starts, so one row per reason
     event("toUnixTimestamp(last) * 1000", "Warning", "reason", "concat(toString(n), if(n = 1, ' event', ' events'), if(objects > 1, concat(' on ', toString(objects), ' objects'), ''), ' · latest ', latest)", 1, "'/d/k8s-workloads-clickhouse?var-event_type=Warning'",
           f"SELECT LogAttributes['reason'] AS reason, max(Timestamp) AS last, count() AS n, uniqExact(LogAttributes['namespace'], LogAttributes['name']) AS objects, "
-          f"argMax(concat(LogAttributes['namespace'], '/', LogAttributes['name']), Timestamp) AS latest FROM {EVENTS} AND LogAttributes['type'] = 'Warning' GROUP BY reason"),
+          f"argMax(concat(LogAttributes['namespace'], '/', LogAttributes['name']), Timestamp) AS latest FROM {EVENTS} AND has(LogAttributeItems, 'type=Warning') GROUP BY reason"),
     event("toUnixTimestamp(t) * 1000", "Probe", "probe", "concat('Down for ', toString(greatest(1, round(secs / 60))), ' min')", 1, UPTIME_PROBE,
           f"SELECT * FROM ({OUTAGES}) WHERE secs > 90"),
     event("toUnixTimestamp(since) * 1000", "Probe", "probe", "'Down since this time'", 2, UPTIME_PROBE,
