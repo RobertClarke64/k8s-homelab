@@ -20,7 +20,7 @@ allowVolumeExpansion: {{ $value.allowVolumeExpansion }}
 reclaimPolicy: {{ $value.reclaimPolicy }}
 parameters:
   server: {{ $.Values.nfs.server }}
-  share: {{ $.Values.nfs.path }}
+  share: {{ $value.share | default $.Values.nfs.path }}
   {{- if $value.subDir }}
   subDir: {{ $value.subDir }}
   {{- end }}

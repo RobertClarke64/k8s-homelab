@@ -101,3 +101,16 @@ storageClasses:
     archiveOnDelete: false
     provisionerName: nfs.csi.k8s.io
     subDir: ${pvc.metadata.namespace}/${pvc.metadata.name}
+  # The k8s-fast share, exclusive to the SSD cache pool: it bypasses Unraid's user-share layer and the mover never
+  # touches it, so file handles stay valid. Unraid exports an exclusive share by its pool path. For small, busy
+  # volumes such as databases; the cache has no parity, so whatever lives here needs its own backups
+  - create: true
+    name: unraid-nfs-fast
+    defaultClass: false
+    reclaimPolicy: Retain
+    accessModes: ReadWriteOnce
+    allowVolumeExpansion: true
+    archiveOnDelete: false
+    provisionerName: nfs.csi.k8s.io
+    share: /mnt/cache/k8s-fast
+    subDir: ${pvc.metadata.namespace}/${pvc.metadata.name}
