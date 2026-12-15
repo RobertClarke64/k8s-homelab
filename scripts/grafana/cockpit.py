@@ -72,12 +72,14 @@ PG_BACKUPS = (f"SELECT u.ns AS ns, p.has AS has, p.last AS last, p.failed AS fai
               f"WHERE MetricName IN ('cnpg_pg_stat_archiver_seconds_since_last_failure', 'cnpg_pg_stat_archiver_seconds_since_last_archival') AND {NOW} GROUP BY ns) AS w USING (ns)")
 # A backed-up cluster needs a look when archiving fails, its last backup failed, or the nightly backup is over a day and a half old
 PG_PROBLEM = "((f >= 0 AND f < a) OR failed > last OR toUnixTimestamp(now()) - last > 129600)"
-# The weekly restore test's latest run and last pass, from the JSON line it logs
+# The weekly restore test's latest run and last pass, from the JSON line it logs. Matching on LogAttributeItems uses its
+# text index, so only the granules with the job's lines are read; a map lookup like LogAttributes['container'] reads them
+# all. Ten days covers the weekly runs and the 8 days after which a test counts as overdue
 RESTORE_TEST = ("SELECT argMax(r, t) AS result, argMax(cluster, t) AS cluster, toUnixTimestamp(max(t)) AS at, toUnixTimestamp(maxIf(t, r = 'ok')) AS passed, "
                 "argMax(tables, t) AS tables, argMax(seconds, t) AS seconds FROM (SELECT Timestamp AS t, JSONExtractString(Body, 'restore_test') AS r, "
                 "JSONExtractString(Body, 'cluster') AS cluster, JSONExtractInt(Body, 'tables') AS tables, JSONExtractInt(Body, 'seconds') AS seconds "
-                "FROM default.otel_logs WHERE LogAttributes['namespace'] = 'restore-test' AND LogAttributes['container'] = 'restore-test' "
-                "AND JSONHas(Body, 'restore_test') AND Timestamp > now() - INTERVAL 30 DAY)")
+                "FROM default.otel_logs WHERE has(LogAttributeItems, 'namespace=restore-test') AND has(LogAttributeItems, 'container=restore-test') "
+                "AND JSONHas(Body, 'restore_test') AND Timestamp > now() - INTERVAL 10 DAY)")
 RESTORE_PROBLEM = "(result = 'fail' OR toUnixTimestamp(now()) - passed > 691200)"
 CARDS = [
     card("services", "Services", "if(down > 0, 2, 0)", "if(down > 0, concat(toString(down), ' down'), concat('All ', toString(total), ' up'))",

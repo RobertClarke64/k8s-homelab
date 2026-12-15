@@ -178,8 +178,8 @@ GROUPS = {
              "'passing') AS problem, argMax(cluster, t) AS cluster, "
              "toFloat64(argMax(r, t) = 'fail' OR maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY) AS value FROM (SELECT Timestamp AS t, "
              "JSONExtractString(Body, 'restore_test') AS r, JSONExtractString(Body, 'cluster') AS cluster FROM default.otel_logs "
-             "WHERE LogAttributes['namespace'] = 'restore-test' AND LogAttributes['container'] = 'restore-test' AND JSONHas(Body, 'restore_test') "
-             "AND Timestamp > now() - INTERVAL 30 DAY)",
+             "WHERE has(LogAttributeItems, 'namespace=restore-test') AND has(LogAttributeItems, 'container=restore-test') AND JSONHas(Body, 'restore_test') "
+             "AND Timestamp > now() - INTERVAL 10 DAY)",
              "gt", 0, "Postgres restore test: {{ $labels.problem }}",
              "Each Sunday one cluster is restored from its B2 backups; the last was {{ $labels.cluster }}. `kubectl -n restore-test get jobs` lists the runs, "
              "and their logs say what failed.", "warning", wait="0s", dashboard="postgres-clickhouse"),

@@ -350,7 +350,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT multiIf(argMax(r, t) = 'fail', 'the latest test failed', maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY, 'no test has passed in 8 days', 'passing') AS problem, argMax(cluster, t) AS cluster, toFloat64(argMax(r, t) = 'fail' OR maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY) AS value FROM (SELECT Timestamp AS t, JSONExtractString(Body, 'restore_test') AS r, JSONExtractString(Body, 'cluster') AS cluster FROM default.otel_logs WHERE LogAttributes['namespace'] = 'restore-test' AND LogAttributes['container'] = 'restore-test' AND JSONHas(Body, 'restore_test') AND Timestamp > now() - INTERVAL 30 DAY)",
+          "rawSql": "SELECT multiIf(argMax(r, t) = 'fail', 'the latest test failed', maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY, 'no test has passed in 8 days', 'passing') AS problem, argMax(cluster, t) AS cluster, toFloat64(argMax(r, t) = 'fail' OR maxIf(t, r = 'ok') < now() - INTERVAL 8 DAY) AS value FROM (SELECT Timestamp AS t, JSONExtractString(Body, 'restore_test') AS r, JSONExtractString(Body, 'cluster') AS cluster FROM default.otel_logs WHERE has(LogAttributeItems, 'namespace=restore-test') AND has(LogAttributeItems, 'container=restore-test') AND JSONHas(Body, 'restore_test') AND Timestamp > now() - INTERVAL 10 DAY)",
           "intervalMs": 60000,
           "maxDataPoints": 43200
         }
