@@ -29,9 +29,6 @@ grafana:
           - grafana.robertclarke.co.uk
         secretName: grafana-tls
 
-  # Stopped while its volume moves to the SSD share; back to 1 once the claim is on unraid-nfs-fast
-  replicas: 0
-
   persistence:
     enabled: true
     storageClassName: unraid-nfs-fast
