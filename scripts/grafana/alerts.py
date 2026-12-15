@@ -131,11 +131,13 @@ GROUPS = {
              dashboard="observability-health-clickhouse"),
     ],
     "data": [
+        # A failing drive fails every check, but when the NAS is overloaded smartctl can report a disk as not passing
+        # while exiting cleanly, for all disks at once. So it takes half an hour with no passing check at all
         rule("disk-failing", "Disk failing",
-             "SELECT Attributes['device'] AS device, argMax(Value, TimeUnix) AS value FROM " + T + " WHERE MetricName = 'smartctl_device_smart_status' "
-             "AND TimeUnix > now() - INTERVAL 15 MINUTE GROUP BY device",
+             "SELECT Attributes['device'] AS device, max(Value) AS value FROM " + T + " WHERE MetricName = 'smartctl_device_smart_status' "
+             "AND TimeUnix > now() - INTERVAL 30 MINUTE GROUP BY device",
              "lt", 1, "Disk {{ $labels.device }} on the Zimaboard is failing its SMART health check",
-             "The drive itself is predicting failure. Make sure its data is backed up and plan to replace it.", "critical", wait="0s",
+             "The drive itself is predicting failure. Make sure its data is backed up and plan to replace it.", "critical", wait="30m",
              dashboard="zimaboard-clickhouse"),
         rule("disk-hot", "Disk hot",
              "SELECT Attributes['device'] AS device, argMax(Value, TimeUnix) AS value FROM " + T + " WHERE MetricName = 'smartctl_device_temperature' "

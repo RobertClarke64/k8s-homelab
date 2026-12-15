@@ -19,5 +19,19 @@ class ErrorHandling(unittest.TestCase):
         self.assertEqual(beat["execErrState"], "OK")
         self.assertEqual(beat["noDataState"], "OK")
 
+class DiskFailing(unittest.TestCase):
+    def rule(self):
+        return [r for r in alerts.GROUPS["data"] if r["uid"] == "disk-failing"][0]
+
+    def test_one_bad_check_does_not_fire(self):
+        """An overloaded NAS once reported every disk as failing SMART in a handful of checks. The rule takes the best
+        result over its window, so a single failing check among passing ones doesn't count"""
+        sql = self.rule()["data"][0]["model"]["rawSql"]
+        self.assertIn("max(Value) AS value", sql)
+        self.assertNotIn("argMax(Value, TimeUnix) AS value", sql)
+
+    def test_waits_before_notifying(self):
+        self.assertNotEqual(self.rule()["for"], "0s")
+
 if __name__ == "__main__":
     unittest.main()

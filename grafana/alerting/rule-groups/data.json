@@ -20,7 +20,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT Attributes['device'] AS device, argMax(Value, TimeUnix) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'smartctl_device_smart_status' AND TimeUnix > now() - INTERVAL 15 MINUTE GROUP BY device",
+          "rawSql": "SELECT Attributes['device'] AS device, max(Value) AS value FROM default.otel_metrics_gauge WHERE MetricName = 'smartctl_device_smart_status' AND TimeUnix > now() - INTERVAL 30 MINUTE GROUP BY device",
           "intervalMs": 60000,
           "maxDataPoints": 43200
         }
@@ -53,7 +53,7 @@
         }
       }
     ],
-    "for": "0s",
+    "for": "30m",
     "noDataState": "OK",
     "execErrState": "KeepLast",
     "labels": {
