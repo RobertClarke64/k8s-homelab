@@ -34,7 +34,7 @@ grafana:
 
   persistence:
     enabled: true
-    storageClassName: unraid-nfs-named
+    storageClassName: unraid-nfs-fast
 
   initChownData:
     enabled: false
