@@ -5,5 +5,5 @@ type: application
 version: 0.1.0
 dependencies:
   - name: local-path-provisioner
-    version: 0.0.39
+    version: 0.0.40
     repository: https://charts.containeroo.ch
