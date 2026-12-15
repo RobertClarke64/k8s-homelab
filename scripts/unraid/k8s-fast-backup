@@ -1,0 +1,32 @@
+#!/bin/bash
+# Nightly copy of the k8s-fast share onto the array, for Unraid's User Scripts plugin (schedule: 30 2 * * *).
+# k8s-fast lives only on the SSD cache, which has no parity, so a dead SSD would lose it. Each night is a dated copy and
+# the last 7 are kept, so a deletion or corruption isn't simply mirrored the next night. Postgres clusters are skipped:
+# they're backed up to B2, and a file copy of a running database isn't a reliable backup. 02:30 is clear of the midnight
+# jobs, the 03:00 database backups and the 03:40 mover. healthchecks.io is told when a copy finishes or fails.
+set -euo pipefail
+
+source=/mnt/cache/k8s-fast
+destination=/mnt/user/backups/k8s-fast
+keep=7
+# The ping URL of a healthchecks.io check expecting one ping a day
+ping="https://hc-ping.com/REPLACE-WITH-YOUR-CHECK-UUID"
+
+notify() {
+	curl -fsS -m 10 --retry 3 "$ping$1" > /dev/null || true
+}
+trap 'notify /fail' ERR
+notify /start
+
+today=$(date +%F)
+mkdir -p "$destination"
+# CNPG names each database volume <cluster>-<instance number>, such as geopulse-cluster-2
+rsync -a --delete --exclude='/*/*-cluster-[0-9]*' "$source/" "$destination/$today.partial/"
+rm -rf "${destination:?}/$today"
+mv "$destination/$today.partial" "$destination/$today"
+
+# The newest $keep copies stay; dated names sort in age order
+ls -1d "$destination"/20??-??-?? | head -n -"$keep" | xargs -r rm -rf
+
+echo "Copied $(du -sh "$destination/$today" | cut -f1) to $destination/$today"
+notify ""
