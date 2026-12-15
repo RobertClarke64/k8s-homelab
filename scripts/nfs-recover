@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Recovers pods from stale NFS mounts after the Unraid array or its NFS server restarts, without rebooting nodes.
+# A node's NFS client caches directory lookups, so new mounts walk paths with handles from before the restart and the
+# server refuses them ("No such file or directory" or "access denied"). Dropping each node's unused directory cache
+# makes them look paths up afresh. Pods with NFS volumes are then recreated so they mount again: databases first, so
+# apps come back to a working database. Only pods that aren't ready are recreated, unless --all is given, for pods still
+# running on a stale mount. --dry-run prints what would happen.
+set -euo pipefail
+
+all=false
+dry=false
+for arg in "$@"; do
+	case "$arg" in
+		--all) all=true ;;
+		--dry-run) dry=true ;;
+		*) echo "Usage: $0 [--all] [--dry-run]" >&2; exit 1 ;;
+	esac
+done
+
+# The cache is dropped from a privileged pod, so it runs in a namespace whose pod security allows them
+privileged_ns=local-path-provisioner
+storage_classes="unraid-nfs-named unraid-nfs-fast"
+
+for node in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
+	pod="drop-dentry-cache-$node"
+	if $dry; then
+		echo "Would drop the directory cache on $node"
+		continue
+	fi
+	echo "Dropping the directory cache on $node"
+	kubectl -n "$privileged_ns" delete pod "$pod" --ignore-not-found > /dev/null
+	kubectl apply -f - > /dev/null <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: $pod
+  namespace: $privileged_ns
+spec:
+  nodeName: $node
+  restartPolicy: Never
+  tolerations:
+    - operator: Exists
+  containers:
+    - name: drop
+      image: busybox:1.37
+      # 2 drops cached directory entries and inodes that nothing is using; the page cache and mounts in use are untouched
+      command: ["sh", "-c", "sync && echo 2 > /proc/sys/vm/drop_caches"]
+      securityContext:
+        privileged: true
+EOF
+	kubectl -n "$privileged_ns" wait pod "$pod" --for=jsonpath='{.status.phase}'=Succeeded --timeout=120s > /dev/null
+	kubectl -n "$privileged_ns" delete pod "$pod" --wait=false > /dev/null
+done
+
+# Pods with a volume on an NFS storage class, as "kind namespace pod", databases first. Pods nothing would recreate are
+# reported rather than deleted
+pods=$(STORAGE_CLASSES="$storage_classes" ALL="$all" python3 -c '
+import json, os, subprocess
+get = lambda what: json.loads(subprocess.check_output(["kubectl", "get", what, "-A", "-o", "json"]))["items"]
+classes = os.environ["STORAGE_CLASSES"].split()
+nfs = {(c["metadata"]["namespace"], c["metadata"]["name"]) for c in get("pvc") if c["spec"].get("storageClassName") in classes}
+rows = []
+for p in get("pods"):
+    ns, name = p["metadata"]["namespace"], p["metadata"]["name"]
+    if p["status"].get("phase") in ("Succeeded", "Failed"):
+        continue
+    if not any((ns, v["persistentVolumeClaim"]["claimName"]) in nfs for v in p["spec"].get("volumes", []) if "persistentVolumeClaim" in v):
+        continue
+    statuses = p["status"].get("containerStatuses") or []
+    ready = bool(statuses) and all(s.get("ready") for s in statuses)
+    if ready and os.environ["ALL"] != "true":
+        continue
+    owner = (p["metadata"].get("ownerReferences") or [{}])[0].get("kind", "none")
+    rows.append((0 if owner == "Cluster" else 1, owner, ns, name))
+for _, owner, ns, name in sorted(rows):
+    print(owner, ns, name)
+')
+
+if [ -z "$pods" ]; then
+	echo "No pods with NFS volumes need recreating"
+	exit 0
+fi
+
+recreate() {
+	while read -r owner ns pod; do
+		if [ "$owner" = none ]; then
+			echo "Skipping $ns/$pod: nothing would recreate it" >&2
+		elif $dry; then
+			echo "Would recreate $ns/$pod"
+		else
+			echo "Recreating $ns/$pod"
+			kubectl -n "$ns" delete pod "$pod" --wait=false > /dev/null
+		fi
+	done
+}
+
+databases=$(awk '$1 == "Cluster"' <<< "$pods")
+others=$(awk '$1 != "Cluster"' <<< "$pods")
+if [ -n "$databases" ]; then
+	recreate <<< "$databases"
+	if ! $dry; then
+		echo "Waiting for the databases to be ready"
+		kubectl wait clusters.postgresql.cnpg.io -A --all --for=condition=Ready --timeout=10m > /dev/null
+	fi
+fi
+[ -n "$others" ] && recreate <<< "$others"
+if ! $dry; then
+	echo "Done. Pods retry their mounts with a back-off, so give them a few minutes; kubectl get pods -A shows progress"
+fi
