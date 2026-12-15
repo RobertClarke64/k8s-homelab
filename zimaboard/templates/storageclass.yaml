@@ -24,10 +24,10 @@ parameters:
   {{- if $value.subDir }}
   subDir: {{ $value.subDir }}
   {{- end }}
-{{- if $.Values.nfs.mountOptions }}
+{{- with ($value.mountOptions | default $.Values.nfs.mountOptions) }}
 volumeBindingMode: Immediate
 mountOptions:
-  {{- range $.Values.nfs.mountOptions }}
+  {{- range . }}
   - {{ . }}
   {{- end }}
 {{- end }}

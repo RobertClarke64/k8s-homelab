@@ -114,3 +114,13 @@ storageClasses:
     provisionerName: nfs.csi.k8s.io
     share: /mnt/cache/k8s-fast
     subDir: ${pvc.metadata.namespace}/${pvc.metadata.name}
+    # The shared options without lookupcache=none and actimeo=0. Those work around the user-share layer invalidating file
+    # handles, which an exclusive share bypasses, and they make every file check a round trip to the NAS: CNPG's database
+    # size query took 21 seconds on Infisical's 7,700 files. Each volume here has one writer, so caching attributes is safe
+    mountOptions:
+      - hard
+      - nfsvers=4.1
+      - noresvport
+      - softreval
+      - timeo=600
+      - retrans=3
