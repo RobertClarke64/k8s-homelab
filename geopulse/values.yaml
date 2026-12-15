@@ -62,9 +62,7 @@ cluster:
       enabled: true
       prometheusRule:
         enabled: false
-    # Two while the database moves to the SSD: CNPG builds the second copy on the new storage class. Back to one
-    # once that copy is promoted
-    instances: 2
+    instances: 1
     storage:
       storageClass: unraid-nfs-fast
   type: postgis

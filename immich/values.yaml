@@ -148,9 +148,7 @@ cluster:
       prometheusRule:
         enabled: false
     imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16.9-0.4.3
-    # Two while the database moves to the SSD: CNPG builds the second copy on the new storage class. Back to one
-    # once that copy is promoted
-    instances: 2
+    instances: 1
     resources:
       requests:
         cpu: 250m
