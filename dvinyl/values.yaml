@@ -95,7 +95,7 @@ persistence:
     type: persistentVolumeClaim
     accessMode: ReadWriteOnce
     size: 10Gi
-    storageClass: unraid-nfs-named
+    storageClass: unraid-nfs-fast
     advancedMounts:
       mongo:
         mongo:

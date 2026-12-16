@@ -77,7 +77,7 @@ immich:
     persistence:
       data:
         type: persistentVolumeClaim
-        storageClass: unraid-nfs-named
+        storageClass: unraid-nfs-fast
         size: 1Gi
         accessMode: ReadWriteOnce
 

@@ -190,7 +190,7 @@ search:
   persistentVolume:
     create: true
     name: "search"
-    storageClass: "unraid-nfs-named"
+    storageClass: "unraid-nfs-fast"
     accessModes:
       - ReadWriteMany
     resources:

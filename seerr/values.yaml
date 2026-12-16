@@ -1,7 +1,7 @@
 seerr:
   config:
     persistence:
-      storageClass: "unraid-nfs-named"
+      storageClass: "unraid-nfs-fast"
 
   probes:
     livenessProbe:

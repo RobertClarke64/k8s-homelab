@@ -75,7 +75,7 @@ search:
   persistentVolume:
     create: true
     name: "search"
-    storageClass: "unraid-nfs-named"
+    storageClass: "unraid-nfs-fast"
     accessModes:
       - ReadWriteOncePod
     resources:
@@ -148,7 +148,7 @@ db:
   persistentVolume:
     create: true
     name: "db"
-    storageClass: "unraid-nfs-named"
+    storageClass: "unraid-nfs-fast"
     accessModes:
       - ReadWriteMany
     resources:

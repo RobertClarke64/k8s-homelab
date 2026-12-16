@@ -80,7 +80,7 @@ karakeep:
 
   meilisearch:
     persistence:
-      storageClass: unraid-nfs-named
+      storageClass: unraid-nfs-fast
     auth:
       existingMasterKeySecret: karakeep-secrets
     # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher

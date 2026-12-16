@@ -23,7 +23,7 @@ controllers:
     statefulset:
       volumeClaimTemplates:
         - name: data
-          storageClass: unraid-nfs-named
+          storageClass: unraid-nfs-fast
           accessMode: ReadWriteOnce
           size: 10Gi
           globalMounts:
