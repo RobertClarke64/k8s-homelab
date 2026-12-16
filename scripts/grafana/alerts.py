@@ -144,6 +144,29 @@ GROUPS = {
              "AND Attributes['temperature_type'] IN ('', 'current') AND TimeUnix > now() - INTERVAL 15 MINUTE GROUP BY device",
              "gt", 50, "Disk {{ $labels.device }} on the Zimaboard is at {{ printf \"%.0f\" $values.A.Value }}°C",
              "Hard drives wear faster above about 50°C. Check the Zimaboard's airflow.", "warning", wait="30m", dashboard="zimaboard-clickhouse"),
+        # The SMART counters that rise weeks before a drive fails its overall check: reallocated, pending and uncorrectable
+        # sectors, command timeouts, cable (CRC) errors, and the SSD's program, erase and bad-block counts. They only ever
+        # go up, but an overloaded exporter can report 0, so a rise means even the lowest reading of the last hour is above
+        # the highest from a day before
+        rule("disk-errors-rising", "Disk errors rising",
+             "SELECT Attributes['device'] AS device, Attributes['attribute_name'] AS attribute, "
+             "if(countIf(TimeUnix < now() - INTERVAL 23 HOUR) = 0 OR countIf(TimeUnix > now() - INTERVAL 1 HOUR) = 0, 0, "
+             "minIf(Value, TimeUnix > now() - INTERVAL 1 HOUR) - maxIf(Value, TimeUnix < now() - INTERVAL 23 HOUR)) AS value FROM " + T + " "
+             "WHERE MetricName = 'smartctl_device_attribute' AND Attributes['attribute_value_type'] = 'raw' "
+             "AND Attributes['attribute_id'] IN ('5', '181', '182', '183', '187', '188', '197', '198', '199') "
+             "AND (TimeUnix > now() - INTERVAL 1 HOUR OR TimeUnix BETWEEN now() - INTERVAL 25 HOUR AND now() - INTERVAL 23 HOUR) "
+             "GROUP BY device, attribute",
+             "gt", 0, "Disk {{ $labels.device }}'s {{ $labels.attribute }} rose by {{ printf \"%.0f\" $values.A.Value }} in the last day",
+             "Rising sector or error counts usually come weeks before a drive fails outright, so check its data is backed up and plan "
+             "to replace it. A rising CRC count is the cable or SATA adapter rather than the drive: reseat or replace it.", "warning",
+             wait="0s", dashboard="zimaboard-clickhouse"),
+        rule("ssd-worn", "SSD worn out",
+             "SELECT Attributes['device'] AS device, argMax(Value, TimeUnix) AS value FROM " + T + " WHERE MetricName = 'smartctl_device_attribute' "
+             "AND Attributes['attribute_name'] = 'Wear_Leveling_Count' AND Attributes['attribute_value_type'] = 'value' "
+             "AND Value > 0 AND TimeUnix > now() - INTERVAL 1 HOUR GROUP BY device",
+             "lt", 10, "SSD {{ $labels.device }} has {{ printf \"%.0f\" $values.A.Value }}% of its life left",
+             "It holds the cache pool and k8s-fast, which has no parity. Plan to replace it before it reaches 0.", "warning",
+             wait="1h", dashboard="zimaboard-clickhouse"),
         rule("postgres-down", "Postgres down",
              # Each cluster seen in the last day, so one whose pod has gone entirely, taking its exporter with it, still counts as down
              "SELECT Attributes['namespace'] AS namespace, if(max(TimeUnix) < now() - INTERVAL 5 MINUTE, 0, argMax(Value, TimeUnix)) AS value FROM " + T + " "
