@@ -43,10 +43,13 @@ GROUPS = {
              "WITH r AS (SELECT JSONExtractString(Body, 'authority') AS host, Timestamp, JSONExtractString(Body, 'path') AS path, "
              "JSONExtractInt(Body, 'response_code') >= 500 AND JSONExtractString(Body, 'response_flags') = '-' AS failed FROM default.otel_logs "
              "WHERE has(LogAttributeItems, 'job=kgateway-system/kgateway-proxy') AND isValidJSON(Body) AND Timestamp > now() - INTERVAL 7 DAY) "
-             "SELECT host, countIf(failed AND Timestamp > now() - INTERVAL 10 MINUTE) AS errors, countIf(Timestamp > now() - INTERVAL 10 MINUTE) AS requests, "
-             "countIf(failed AND Timestamp <= now() - INTERVAL 10 MINUTE) / 1007 AS usual, uniqExactIf(path, failed AND Timestamp > now() - INTERVAL 10 MINUTE) AS paths, "
-             "toFloat64(if(errors >= 10 AND errors >= 0.2 * requests AND errors > 5 * usual AND paths <= 50, errors, 0)) AS value "
-             "FROM r WHERE host != '' GROUP BY host HAVING requests > 0",
+             # Grafana makes an alert instance per row from one numeric column, with text columns as labels, so the working
+             # figures stay in a subquery
+             "SELECT host, toFloat64(if(errors >= 10 AND errors >= 0.2 * requests AND errors > 5 * usual AND paths <= 50, errors, 0)) AS value FROM "
+             "(SELECT host, countIf(failed AND Timestamp > now() - INTERVAL 10 MINUTE) AS errors, countIf(Timestamp > now() - INTERVAL 10 MINUTE) AS requests, "
+             "countIf(failed AND Timestamp <= now() - INTERVAL 10 MINUTE) / 1007 AS usual, uniqExactIf(path, failed AND Timestamp > now() - INTERVAL 10 MINUTE) AS paths "
+             # Only our own sites: scanners send any Host header, and each would become an alert instance
+             "FROM r WHERE host = 'robertclarke.co.uk' OR endsWith(host, '.robertclarke.co.uk') GROUP BY host HAVING requests > 0)",
              "gt", 0, "{{ $labels.host }} is returning server errors",
              "Over a fifth of its requests in the last 10 minutes failed with errors from the app itself, far more than usual for it. "
              "The Logs dashboard filtered to its namespace shows what it's logging; the gateway dashboard shows which paths fail.",
