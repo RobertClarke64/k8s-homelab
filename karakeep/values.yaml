@@ -71,3 +71,11 @@ karakeep:
       storageClass: unraid-nfs-named
     auth:
       existingMasterKeySecret: karakeep-secrets
+    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    resources:
+      requests:
+        memory: 128Mi
+      limits:
+        memory: 256Mi
+    # A search index that can be rebuilt, so it goes before the databases
+    priorityClassName: homelab-important

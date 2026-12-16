@@ -166,6 +166,8 @@ cluster:
         # Commands based on: https://immich.app/docs/administration/postgres-standalone/#without-superuser-permission
         - CREATE EXTENSION vchord CASCADE;
         - CREATE EXTENSION earthdistance CASCADE;
+    # Every app's data, so among the last things evicted
+    priorityClassName: homelab-critical
   # Backed up to Backblaze B2 by the Barman Cloud plugin: WAL as it's written and a base backup every night, kept for 30
   # days. Each cluster gets its own folder under cnpg/ in the bucket
   backups:
@@ -197,6 +199,12 @@ cluster:
           value: when_required
         - name: AWS_RESPONSE_CHECKSUM_VALIDATION
           value: when_required
+      # The backup sidecar idles at about 25Mi, but uploading a base backup takes it near 190Mi
+      resources:
+        requests:
+          memory: 64Mi
+        limits:
+          memory: 384Mi
     scheduledBackups:
       - name: daily
         schedule: "0 0 3 * * *"

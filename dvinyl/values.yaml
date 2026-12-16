@@ -46,12 +46,20 @@ controllers:
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
+      # dvinyl's database
+      priorityClassName: homelab-critical
     containers:
       mongo:
         image:
           repository: mongo
           tag: 9.0.9
           pullPolicy: IfNotPresent
+        # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+        resources:
+          requests:
+            memory: 256Mi
+          limits:
+            memory: 512Mi
 
 
 service:
