@@ -64,3 +64,9 @@ collector:
     traces: 30
     metrics: 90
     sessions: 30
+  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      memory: 384Mi
+    limits:
+      memory: 1536Mi

@@ -49,6 +49,8 @@ spec:
         checksum/secret: {{ include (print $.Template.BasePath "/externalsecret.yaml") . | sha256sum }}
     spec:
       serviceAccountName: {{ include "clickhouse.collectorName" . }}
+      # Telemetry has nowhere else to go, so it's among the last things evicted
+      priorityClassName: homelab-critical
       # The image's otel user
       securityContext:
         runAsNonRoot: true

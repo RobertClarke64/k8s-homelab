@@ -1,0 +1,21 @@
+# Which pods Kubernetes evicts last when a node runs short of memory. Pods with neither class keep the default of 0, so
+# an app goes before these. Created ahead of the apps, which refer to them
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: homelab-critical
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+value: 1000000
+globalDefault: false
+description: What everything else depends on, such as secrets, certificates, networking, the databases and telemetry
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: homelab-important
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+value: 100000
+globalDefault: false
+description: Deployment and monitoring, such as Argo CD, Grafana and the metrics exporters

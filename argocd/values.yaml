@@ -18,12 +18,23 @@ argo-cd:
       enabled: true
       serviceMonitor:
         enabled: true
+    resources:
+      requests:
+        memory: 96Mi
+      limits:
+        memory: 256Mi
 
   controller:
     metrics:
       enabled: true
       serviceMonitor:
         enabled: true
+    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    resources:
+      requests:
+        memory: 768Mi
+      limits:
+        memory: 3072Mi
 
   repoServer:
     metrics:
@@ -32,6 +43,11 @@ argo-cd:
         enabled: true
 
   # Nothing in argocd-cm configures dex or OIDC, so it only ran to fail its own metrics scrape
+    resources:
+      requests:
+        memory: 192Mi
+      limits:
+        memory: 1536Mi
   dex:
     enabled: false
 
@@ -40,18 +56,33 @@ argo-cd:
       enabled: true
       serviceMonitor:
         enabled: true
+    resources:
+      requests:
+        memory: 64Mi
+      limits:
+        memory: 128Mi
 
   applicationSet:
     metrics:
       enabled: true
       serviceMonitor:
         enabled: true
+    resources:
+      requests:
+        memory: 48Mi
+      limits:
+        memory: 96Mi
 
   notifications:
     metrics:
       enabled: true
       serviceMonitor:
         enabled: true
+    resources:
+      requests:
+        memory: 48Mi
+      limits:
+        memory: 96Mi
 
   configs:
     params:
@@ -113,6 +144,8 @@ argo-cd:
           - BackgroundScanReport
           - ClusterBackgroundScanReport
           - UpdateRequest
+  global:
+    priorityClassName: homelab-important
 
 dashboards:
   # file is a path in this chart, inlined as the dashboard JSON

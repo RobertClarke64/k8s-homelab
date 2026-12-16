@@ -1,0 +1,9 @@
+kgateway:
+  controller:
+    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    resources:
+      requests:
+        memory: 128Mi
+      limits:
+        memory: 384Mi
+    priorityClassName: homelab-critical

@@ -19,6 +19,14 @@ applications:
     targetRevision: 0.29.2
     extraSyncOptions:
       - ServerSideApply=true
+    valuesObject:
+      # Every database depends on its operator, so it's among the last things evicted
+      resources:
+        requests:
+          memory: 96Mi
+        limits:
+          memory: 192Mi
+      priorityClassName: homelab-critical
   # Backs up the CloudNativePG clusters to object storage. It has to run in the operator's namespace
   cnpg-barman-cloud:
     namespace: cnpg
@@ -28,6 +36,14 @@ applications:
     targetRevision: 0.9.0
     extraSyncOptions:
       - ServerSideApply=true
+    valuesObject:
+      # Backups and WAL archiving depend on it
+      resources:
+        requests:
+          memory: 96Mi
+        limits:
+          memory: 192Mi
+      priorityClassName: homelab-critical
   convertx: {}
   csi-driver-nfs:
     # renovate: datasource=helm
@@ -74,6 +90,12 @@ applications:
           # Keep objects' own namespace, pod and container labels instead of exported_* copies
           http:
             honorLabels: true
+      resources:
+        requests:
+          memory: 96Mi
+        limits:
+          memory: 192Mi
+      priorityClassName: homelab-important
   node-exporter:
     # renovate: datasource=helm
     repoURL: https://prometheus-community.github.io/helm-charts
@@ -87,6 +109,12 @@ applications:
           relabelings:
             - sourceLabels: [__meta_kubernetes_pod_node_name]
               targetLabel: node
+      resources:
+        requests:
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      priorityClassName: homelab-important
     # node-exporter uses the host's network, PID namespace and root filesystem
     extraNamespaceLabels:
       pod-security.kubernetes.io/enforce: privileged
@@ -135,6 +163,13 @@ applications:
     valuesObject:
       args:
         - --kubelet-insecure-tls
+      # The chart's own requests, which this replaces, plus a limit. Its default priority, system-cluster-critical, stays
+      resources:
+        requests:
+          memory: 200Mi
+          cpu: 100m
+        limits:
+          memory: 512Mi
   monica: {}
   personal-website: {}
   grafana:

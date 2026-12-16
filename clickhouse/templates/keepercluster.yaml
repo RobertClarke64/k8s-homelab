@@ -6,6 +6,9 @@ metadata:
     {{- include "clickhouse.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.keeper.replicas }}
+  # ClickHouse needs it to write, so it's among the last things evicted
+  podTemplate:
+    priorityClassName: homelab-critical
   containerTemplate:
     image:
       repository: {{ .Values.keeper.image.repository }}

@@ -6,6 +6,15 @@ metadata:
   namespace: kgateway-system
 spec:
   kube:
+    # Every public site goes through it, so it's among the last things evicted. Memory as for the other infrastructure
+    podTemplate:
+      priorityClassName: homelab-critical
+    envoyContainer:
+      resources:
+        requests:
+          memory: 192Mi
+        limits:
+          memory: 384Mi
     service:
       # Keeps clients' own addresses; with Cluster, kube-proxy rewrites every source to the node's address
       externalTrafficPolicy: Local

@@ -52,6 +52,11 @@ grafana:
       enabled: true
       provider:
         folder: "Kubernetes"
+    resources:
+      requests:
+        memory: 128Mi
+      limits:
+        memory: 256Mi
 
   grafana.ini:
     server:
@@ -60,6 +65,13 @@ grafana:
       alertingListViewV2: true
     security:
       allow_embedding: true
+  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      memory: 1024Mi
+    limits:
+      memory: 2048Mi
+  priorityClassName: homelab-important
 
 
 dashboards:
@@ -166,3 +178,12 @@ dashboards:
   postgres:
     folder: Infrastructure
     file: dashboards/postgres.json
+
+grafana-operator:
+  # Memory as for Grafana itself
+  resources:
+    requests:
+      memory: 96Mi
+    limits:
+      memory: 192Mi
+  priorityClassName: homelab-important

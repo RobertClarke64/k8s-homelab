@@ -29,6 +29,12 @@ alloy:
           secretKeyRef:
             name: alloy
             key: CLICKSTACK_INGESTION_API_KEY
+    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    resources:
+      requests:
+        memory: 1536Mi
+      limits:
+        memory: 3072Mi
 
   controller:
     volumes:
@@ -45,12 +51,21 @@ alloy:
         - name: sys
           hostPath:
             path: /sys/
+    priorityClassName: homelab-critical
 
   serviceMonitor:
     enabled: true
 
   service:
     type: LoadBalancer
+  configReloader:
+    # The chart's own CPU request, kept since this replaces its resources
+    resources:
+      requests:
+        memory: 50Mi
+        cpu: 10m
+      limits:
+        memory: 128Mi
 
 custom:
   configMap:

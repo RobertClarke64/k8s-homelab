@@ -30,6 +30,8 @@ spec:
   # The local-path provisioner creates the volume's top directory as root, which ClickHouse warns about every half hour.
   # fsGroup doesn't apply to its host-path volumes, so the directory is handed to ClickHouse's user before it starts
   podTemplate:
+    # Every dashboard and alert reads from it, so it's among the last things evicted
+    priorityClassName: homelab-critical
     initContainers:
       - name: own-data-directory
         image: "{{ .Values.clickhouse.image.repository }}:{{ .Values.clickhouse.image.tag }}"

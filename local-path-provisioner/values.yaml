@@ -8,3 +8,10 @@ local-path-provisioner:
     - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
       paths:
         - /var/mnt/local-path-provisioner
+  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      memory: 48Mi
+    limits:
+      memory: 96Mi
+  priorityClassName: homelab-critical
