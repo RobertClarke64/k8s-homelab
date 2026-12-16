@@ -1,0 +1,222 @@
+// Alloy on the ZimaBoard (Unraid), which isn't in the cluster: it ships Docker container logs, the Plex log file and
+// host, container and Home Assistant metrics to the cluster's Alloy. Not deployed from here: copy it over the Alloy
+// container's config.alloy on Unraid and restart the container.
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+livedebugging {
+  enabled = true
+}
+
+// LOKI LOGGING
+
+discovery.docker "zimaboard" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "zimaboard" {
+  targets = discovery.docker.zimaboard.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex  = "/(.*)"
+    target_label = "container_name"
+  }
+
+  // The same labels as the cluster's pod logs, with the ZimaBoard as the namespace and job as namespace/container, so
+  // queries and alerts treat both alike. container_name stays for anything that already uses it
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex  = "/(.*)"
+    target_label = "container"
+  }
+
+  rule {
+    target_label = "namespace"
+    replacement = "zimaboard"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex  = "/(.*)"
+    target_label = "job"
+    replacement = "zimaboard/$1"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_net_unraid_docker_icon"]
+    target_label = "icon_url"
+  }
+
+}
+
+loki.source.docker "default" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.zimaboard.output
+  labels     = {"app" = "docker", "nodename" = "zimaboard"}
+  forward_to = [loki.write.loki.receiver]
+}
+
+local.file_match "docker_appdata" {
+  path_targets = [
+    {
+      "__path__" = "/var/log/containers/plex/Library/Application Support/Plex Media Server/Logs/Plex Media Server.log",
+      "job" = "plex",
+      "app" = "plex",
+      "service" = "plexmediaserver",
+      "server" = "plex.robertclarke.co.uk",
+      "namespace" = "zimaboard",
+      "container" = "plex",
+    },
+  ]
+}
+
+loki.source.file "docker_appdata" {
+  targets = local.file_match.docker_appdata.targets
+  forward_to = [loki.process.docker_appdata.receiver]
+}
+
+loki.process "docker_appdata" {
+  forward_to = [loki.write.loki.receiver]
+
+  stage.regex {
+    expression =  "^(?s)(?P<time>\\w+ \\d+, \\d+ \\d+:\\d+:\\d+\\.\\d+?) \\[(?P<epoch>[^\\]]+)\\] (?P<level>[a-zA-Z]+) - (?P<content>.*)$"
+  }
+
+  stage.timestamp {
+    source = "time"
+    format = "Jan 02, 2006 3:04:05.000"
+    location = "Europe/London"
+  }
+
+  stage.labels {
+    values = {
+      level = "level",
+    }
+  }
+
+  stage.output {
+    source = "content"
+  }
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://192.168.1.242:3100/loki/api/v1/push"
+  }
+}
+
+// PROMETHEUS METRICS
+
+prometheus.scrape "custom_endpoints" {
+  targets = [
+    {
+      "job" = "gpu_exporter",
+      "__address__" = "172.17.0.1:8082",
+      "nodename" = "zimaboard",
+    },
+    {
+      "job" = "smartctl_exporter",
+      "__address__" = "172.17.0.1:9633",
+      "nodename" = "zimaboard",
+    },
+    {
+      "job" = "qbittorrent_exporter",
+      "__address__" = "172.17.0.1:8000",
+      "nodename" = "zimaboard",
+    },
+  ]
+  scrape_interval = "10s"
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.scrape "node_exporter" {
+  targets = [
+    {
+      "__address__" = "172.17.0.1:9100",
+      "nodename" = "zimaboard",
+    },
+  ]
+  metrics_path = "/metrics"
+  scrape_interval = "10s"
+  forward_to = [prometheus.relabel.node_exporter.receiver]
+}
+
+// The scrape already sets instance to the target address. Internal labels such as
+// __address__ are gone by this point, so don't set instance from them here: an empty
+// value removes the label, and ClickHouse's OTel pipeline rejects samples without it.
+prometheus.relabel "node_exporter" {
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+
+  rule {
+    target_label = "job"
+    replacement = "node_exporter"
+  }
+}
+
+prometheus.scrape "homeassistant_metrics" {
+  targets = [
+    {
+      "job" = "homeassistant",
+      "__address__" = "192.168.1.49:8123",
+    },
+  ]
+
+  metrics_path = "/api/prometheus"
+
+  scrape_interval = "5s"
+  scrape_timeout = "5s"
+
+  authorization {
+    type             = "Bearer"
+    credentials_file = "/etc/alloy/homeassistant-token"
+  }
+
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.exporter.cadvisor "containers" {
+  docker_host = "unix:///var/run/docker.sock"
+  docker_only = true
+  store_container_labels = false
+  allowlisted_container_labels = ["name", "image", "net_unraid_docker_icon"]
+}
+
+prometheus.scrape "containers" {
+  targets = prometheus.exporter.cadvisor.containers.targets
+  scrape_interval = "10s"
+  forward_to = [prometheus.relabel.containers.receiver]
+}
+
+prometheus.relabel "containers" {
+  rule {
+    target_label = "job"
+    replacement = "cadvisor"
+  }
+
+  rule {
+    target_label = "nodename"
+    replacement = "zimaboard"
+  }
+
+  rule {
+    source_labels = ["name"]
+    target_label = "container"
+  }
+
+  rule {
+    source_labels = ["container_label_net_unraid_docker_icon"]
+    target_label = "icon_url"
+  }
+
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.remote_write "prometheus" {
+  endpoint {
+    url = "http://192.168.1.242:8080/api/v1/metrics/write"
+  }
+}
