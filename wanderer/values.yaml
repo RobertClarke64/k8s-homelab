@@ -40,7 +40,11 @@ search:
     httpGet:
       path: /health
       port: http
-  resources: {}
+  resources:
+    requests:
+      memory: 128Mi
+    limits:
+      memory: 256Mi
   # limits:
   #   cpu: 100m
   #   memory: 128Mi
@@ -111,7 +115,11 @@ db:
     httpGet:
       path: /health
       port: http
-  resources: {}
+  resources:
+    requests:
+      memory: 192Mi
+    limits:
+      memory: 384Mi
   # limits:
   #   cpu: 100m
   #   memory: 128Mi
@@ -216,7 +224,12 @@ web:
   #   httpGet:
   #     path: /
   #     port: http
-  resources: {}
+  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      memory: 256Mi
+    limits:
+      memory: 512Mi
   # limits:
   #   cpu: 100m
   #   memory: 128Mi

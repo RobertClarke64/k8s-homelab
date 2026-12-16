@@ -35,6 +35,12 @@ controllers:
                 key: JWT_SECRET
           APP_ENV: production
           APP_URL: https://bonds.robertclarke.co.uk
+        # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+        resources:
+          requests:
+            memory: 96Mi
+          limits:
+            memory: 192Mi
 
 service:
   main:

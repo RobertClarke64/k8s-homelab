@@ -77,7 +77,12 @@ server:
     type: ClusterIP
     port: 8080
 
-  resources: {}
+  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      memory: 256Mi
+    limits:
+      memory: 512Mi
     # limits:
     #   cpu: 100m
     #   memory: 128Mi
@@ -161,7 +166,11 @@ search:
     type: ClusterIP
     port: 7700
 
-  resources: {}
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 64Mi
     # limits:
     #   cpu: 100m
     #   memory: 128Mi
@@ -239,7 +248,11 @@ saltrim:
     type: ClusterIP
     port: 8080
 
-  resources: {}
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 64Mi
     # limits:
     #   cpu: 100m
     #   memory: 128Mi
@@ -302,7 +315,11 @@ redis:
     type: ClusterIP
     port: 6379
 
-  resources: {}
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 96Mi
     # limits:
     #   cpu: 100m
     #   memory: 128Mi

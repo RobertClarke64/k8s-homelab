@@ -45,6 +45,12 @@ controllers:
         volumes:
           - name: config
             mountPath: /app/config
+        # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+        resources:
+          requests:
+            memory: 192Mi
+          limits:
+            memory: 384Mi
 
 service:
   main:

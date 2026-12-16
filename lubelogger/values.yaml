@@ -33,6 +33,12 @@ lubelogger:
       VisibleTabs: [8, 0, 1, 4, 2, 10, 3, 6, 5, 12]
       UseSystemColorMode: true
       UseUKMPK: true
+  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      memory: 256Mi
+    limits:
+      memory: 512Mi
 
 cluster:
   cluster:

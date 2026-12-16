@@ -44,6 +44,12 @@ karakeep:
           envFrom:
             - secretRef:
                 name: karakeep-secrets
+          # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+          resources:
+            requests:
+              memory: 384Mi
+            limits:
+              memory: 768Mi
       statefulset:
         volumeClaimTemplates:
           - name: data

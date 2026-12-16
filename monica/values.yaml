@@ -47,6 +47,12 @@ monica:
       secretName: monica-cluster-app
       usernameKey: username
       passwordKey: password
+  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      memory: 192Mi
+    limits:
+      memory: 384Mi
 
 cluster:
   cluster:

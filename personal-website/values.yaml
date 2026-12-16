@@ -26,6 +26,12 @@ controllers:
           repository: ghcr.io/robertclarke64/robertclarke.co.uk
           tag: sha-e24e2b6
           pullPolicy: IfNotPresent
+        # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+        resources:
+          requests:
+            memory: 32Mi
+          limits:
+            memory: 64Mi
 
 service:
   main:
