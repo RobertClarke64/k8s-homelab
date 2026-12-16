@@ -171,7 +171,6 @@ applications:
           cpu: 100m
         limits:
           memory: 512Mi
-  monica: {}
   personal-website: {}
   grafana:
     extraSyncOptions:

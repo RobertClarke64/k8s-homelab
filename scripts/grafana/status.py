@@ -11,7 +11,7 @@ SERVICES = {
     "Home": [("home", "Home Assistant"), ("zima", "Zimaboard (Unraid)"), ("think", "ThinkCentre (Proxmox)"), ("vpn", "VPN tunnel")],
     "Media": [("plex", "Plex"), ("seerr", "Seerr"), ("sonarr", "Sonarr"), ("radarr", "Radarr"), ("lidarr", "Lidarr"), ("prowlarr", "Prowlarr"),
               ("qbit", "qBittorrent"), ("tautulli", "Tautulli"), ("sonobarr", "Sonobarr"), ("slskd", "Soulseek")],
-    "Apps": [("photos", "Immich"), ("recipes", "Tandoor"), ("keep", "Karakeep"), ("people", "Monica"), ("geopulse", "GeoPulse"), ("chat", "Fluxer"),
+    "Apps": [("photos", "Immich"), ("recipes", "Tandoor"), ("keep", "Karakeep"), ("geopulse", "GeoPulse"), ("chat", "Fluxer"),
              ("wanderer", "Wanderer"), ("trek", "Trek"), ("lubelogger", "LubeLogger"), ("bonds", "Bonds"), ("dvinyl", "dVinyl"), ("bar", "Bar Assistant"),
              ("barassistant-server", "Bar Assistant API"), ("barassistant-search", "Bar Assistant search"), ("pdf", "Stirling PDF"),
              ("convert", "ConvertX"), ("cyberchef", "CyberChef"), ("website", "Personal website")],
