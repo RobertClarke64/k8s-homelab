@@ -29,10 +29,10 @@ alloy:
           secretKeyRef:
             name: alloy
             key: CLICKSTACK_INGESTION_API_KEY
-    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
     resources:
       requests:
-        memory: 1536Mi
+        memory: 1024Mi
       limits:
         memory: 3072Mi
 

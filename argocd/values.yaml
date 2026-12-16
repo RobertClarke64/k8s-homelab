@@ -29,7 +29,7 @@ argo-cd:
       enabled: true
       serviceMonitor:
         enabled: true
-    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
     resources:
       requests:
         memory: 768Mi
@@ -45,7 +45,7 @@ argo-cd:
   # Nothing in argocd-cm configures dex or OIDC, so it only ran to fail its own metrics scrape
     resources:
       requests:
-        memory: 192Mi
+        memory: 128Mi
       limits:
         memory: 1536Mi
   dex:
@@ -58,7 +58,7 @@ argo-cd:
         enabled: true
     resources:
       requests:
-        memory: 64Mi
+        memory: 48Mi
       limits:
         memory: 128Mi
 

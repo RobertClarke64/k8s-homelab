@@ -44,7 +44,7 @@ karakeep:
           envFrom:
             - secretRef:
                 name: karakeep-secrets
-          # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+          # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
           resources:
             requests:
               memory: 384Mi
@@ -77,10 +77,10 @@ karakeep:
       storageClass: unraid-nfs-named
     auth:
       existingMasterKeySecret: karakeep-secrets
-    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
     resources:
       requests:
-        memory: 128Mi
+        memory: 48Mi
       limits:
         memory: 256Mi
     # A search index that can be rebuilt, so it goes before the databases

@@ -33,10 +33,10 @@ lubelogger:
       VisibleTabs: [8, 0, 1, 4, 2, 10, 3, 6, 5, 12]
       UseSystemColorMode: true
       UseUKMPK: true
-  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
   resources:
     requests:
-      memory: 256Mi
+      memory: 192Mi
     limits:
       memory: 512Mi
 
@@ -50,10 +50,10 @@ cluster:
     instances: 1
     storage:
       storageClass: unraid-nfs-fast
-    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
     resources:
       requests:
-        memory: 128Mi
+        memory: 96Mi
       limits:
         memory: 256Mi
     # Every app's data, so among the last things evicted
@@ -92,7 +92,7 @@ cluster:
       # The backup sidecar idles at about 25Mi, but uploading a base backup takes it near 190Mi
       resources:
         requests:
-          memory: 64Mi
+          memory: 32Mi
         limits:
           memory: 384Mi
     scheduledBackups:

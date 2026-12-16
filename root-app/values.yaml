@@ -40,7 +40,7 @@ applications:
       # Backups and WAL archiving depend on it
       resources:
         requests:
-          memory: 96Mi
+          memory: 64Mi
         limits:
           memory: 192Mi
       priorityClassName: homelab-critical
@@ -92,7 +92,7 @@ applications:
             honorLabels: true
       resources:
         requests:
-          memory: 96Mi
+          memory: 64Mi
         limits:
           memory: 192Mi
       priorityClassName: homelab-important
@@ -163,10 +163,11 @@ applications:
     valuesObject:
       args:
         - --kubelet-insecure-tls
-      # The chart's own requests, which this replaces, plus a limit. Its default priority, system-cluster-critical, stays
+      # The chart's CPU request, which this replaces, plus memory from its use. Its default priority, system-cluster-critical,
+      # stays
       resources:
         requests:
-          memory: 200Mi
+          memory: 64Mi
           cpu: 100m
         limits:
           memory: 512Mi

@@ -54,7 +54,7 @@ grafana:
         folder: "Kubernetes"
     resources:
       requests:
-        memory: 128Mi
+        memory: 96Mi
       limits:
         memory: 256Mi
 
@@ -65,10 +65,10 @@ grafana:
       alertingListViewV2: true
     security:
       allow_embedding: true
-  # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+  # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
   resources:
     requests:
-      memory: 1024Mi
+      memory: 768Mi
     limits:
       memory: 2048Mi
   priorityClassName: homelab-important
@@ -183,7 +183,7 @@ grafana-operator:
   # Memory as for Grafana itself
   resources:
     requests:
-      memory: 96Mi
+      memory: 64Mi
     limits:
       memory: 192Mi
   priorityClassName: homelab-important

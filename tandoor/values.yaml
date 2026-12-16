@@ -66,7 +66,7 @@ cluster:
     initdb:
       database: recipes
       owner: recipes
-    # Memory requests are about the week's 99th-percentile use, limits twice that or 1.5x the peak, whichever is higher
+    # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
     resources:
       requests:
         memory: 128Mi
@@ -108,7 +108,7 @@ cluster:
       # The backup sidecar idles at about 25Mi, but uploading a base backup takes it near 190Mi
       resources:
         requests:
-          memory: 64Mi
+          memory: 32Mi
         limits:
           memory: 384Mi
     scheduledBackups:
