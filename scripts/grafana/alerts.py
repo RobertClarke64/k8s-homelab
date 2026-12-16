@@ -35,6 +35,22 @@ GROUPS = {
              "AND MetricName = 'probe_success' AND TimeUnix > now() - INTERVAL 5 MINUTE GROUP BY probe",
              "lt", 1, "{{ $labels.probe }} is down", "Every probe of {{ $labels.probe }} has failed for 5 minutes: a timeout, a connection or TLS error, or a server error.",
              "critical", wait="0s", dashboard="services-uptime"),
+        # A site that's up but failing: server errors the app itself returned (Envoy's response_flags is "-"; restarts and
+        # timeouts, where Envoy answers, are the uptime alert's job), far above that site's own normal rate. Grafana's UI
+        # makes a steady trickle of 501s, so a fixed threshold would never be quiet. Scanners make some apps answer
+        # hundreds of made-up paths with 500, so errors spread over more than 50 paths don't count
+        rule("site-errors", "Site returning errors",
+             "WITH r AS (SELECT JSONExtractString(Body, 'authority') AS host, Timestamp, JSONExtractString(Body, 'path') AS path, "
+             "JSONExtractInt(Body, 'response_code') >= 500 AND JSONExtractString(Body, 'response_flags') = '-' AS failed FROM default.otel_logs "
+             "WHERE has(LogAttributeItems, 'job=kgateway-system/kgateway-proxy') AND isValidJSON(Body) AND Timestamp > now() - INTERVAL 7 DAY) "
+             "SELECT host, countIf(failed AND Timestamp > now() - INTERVAL 10 MINUTE) AS errors, countIf(Timestamp > now() - INTERVAL 10 MINUTE) AS requests, "
+             "countIf(failed AND Timestamp <= now() - INTERVAL 10 MINUTE) / 1007 AS usual, uniqExactIf(path, failed AND Timestamp > now() - INTERVAL 10 MINUTE) AS paths, "
+             "toFloat64(if(errors >= 10 AND errors >= 0.2 * requests AND errors > 5 * usual AND paths <= 50, errors, 0)) AS value "
+             "FROM r WHERE host != '' GROUP BY host HAVING requests > 0",
+             "gt", 0, "{{ $labels.host }} is returning server errors",
+             "Over a fifth of its requests in the last 10 minutes failed with errors from the app itself, far more than usual for it. "
+             "The Logs dashboard filtered to its namespace shows what it's logging; the gateway dashboard shows which paths fail.",
+             "warning", wait="10m", dashboard="gateway-clickhouse"),
         rule("certificate-expiring", "Certificate expiring",
              # One row per certificate, named by the names it covers, from each probe's latest successful TLS check. A failed
              # check reports an expiry of 0, so those are skipped; so are probes marked certificate: ignore, whose
