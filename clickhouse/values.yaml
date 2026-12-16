@@ -17,11 +17,13 @@ clickhouse:
   replicas: 1
   shards: 1
   # Without these the operator applies its default of 512Mi, which leaves ClickHouse re-reading
-  # its own binary and data from disk, saturating I/O for the whole node
+  # its own binary and data from disk, saturating I/O for the whole node. It's the limit that matters for that, since
+  # it bounds the file cache ClickHouse keeps in memory; the request is what it uses, about 1.2Gi, so the node's
+  # memory isn't reserved for cache
   resources:
     requests:
       cpu: 500m
-      memory: 4Gi
+      memory: 1536Mi
     limits:
       memory: 4Gi
   storageClass: local-path

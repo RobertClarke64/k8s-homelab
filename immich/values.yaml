@@ -86,10 +86,11 @@ immich:
       main:
         containers:
           main:
+            # Requests what it uses, about 1.3Gi; the limit leaves room above that
             resources:
               requests:
                 cpu: 200m
-                memory: 2Gi
+                memory: 1536Mi
               limits:
                 memory: 2Gi
 
@@ -127,10 +128,11 @@ immich:
       main:
         containers:
           main:
+            # Requests its usual 1.4Gi, and the limit leaves room for the models it loads after an upload
             resources:
               requests:
                 cpu: 200m
-                memory: 3Gi
+                memory: 1536Mi
               limits:
                 memory: 3Gi
     persistence:
