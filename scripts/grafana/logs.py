@@ -16,10 +16,35 @@ SEL = (f"{SOURCE} IN (${{source:singlequote}}) AND {WORKLOAD} IN (${{workload:si
 TF = "$__timeFilter(Timestamp)"
 ERROR = "SeverityNumber >= 17"
 WARN = "SeverityNumber BETWEEN 13 AND 16"
+# Clicking a source or workload in a table reopens this dashboard filtered to it, keeping the time range, severity and
+# search. They set the Source and Workload variables, so the dropdowns show the filter and All clears it
+KEEP = "${__url_time_range}&${level:queryparam}&${search:queryparam}"
+SOURCE_LINK = {"title": "Show only ${__value.text}", "url": "/d/logs-clickhouse?var-source=${__value.raw}&var-workload=$__all&" + KEEP}
+WORKLOAD_LINK = {"title": "Show only ${__data.fields.source}/${__value.text}",
+                 "url": "/d/logs-clickhouse?var-source=${__data.fields.source}&var-workload=${__value.raw}&" + KEEP}
+DRILL = [{"matcher": {"id": "byName", "options": "source"}, "properties": [{"id": "links", "value": [SOURCE_LINK]}]},
+         {"matcher": {"id": "byName", "options": "workload"}, "properties": [{"id": "links", "value": [WORKLOAD_LINK]}]}]
 LEVEL_COLOURS = {"fatal": "dark-red", "error": "red", "warn": "orange", "info": "green", "debug": "blue", "trace": "purple", "unknown": "text"}
 
 b = Builder()
 y = 0
+b.row("Sources", y); y += 1
+b.table("Log sources",
+        f"SELECT {SOURCE} AS source, {WORKLOAD} AS workload, count() AS lines, countIf({ERROR}) AS errors, countIf({WARN}) AS warnings, "
+        f"max(Timestamp) AS last_line FROM {LOGS} WHERE {TF} AND {SEL} GROUP BY source, workload ORDER BY lines DESC LIMIT 200",
+        0, y, w=24, h=10, desc="Everything that logged in the time range, busiest first. Click a source to see only its workloads and lines, or a "
+                               "workload to see only that one; set Source and Workload back to All to return here",
+        overrides=DRILL + [
+            {"matcher": {"id": "byName", "options": "lines"}, "properties": [
+                {"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "basic", "valueDisplayMode": "text"}},
+                {"id": "min", "value": 0}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}, {"id": "unit", "value": "short"}]},
+            {"matcher": {"id": "byName", "options": "errors"}, "properties": [
+                {"id": "custom.cellOptions", "value": {"type": "color-text"}}, {"id": "thresholds", "value": red_above(1)}]},
+            {"matcher": {"id": "byName", "options": "warnings"}, "properties": [
+                {"id": "custom.cellOptions", "value": {"type": "color-text"}},
+                {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "text", "value": None}, {"color": "orange", "value": 1}]}}]}])
+y += 10
+
 b.row("Volume", y); y += 1
 b.stat("Lines per minute", f"SELECT count() / greatest(dateDiff('minute', $__fromTime, $__toTime), 1) FROM {LOGS} WHERE {TF} AND {SEL}", "short", 0, y,
        decimals=0, desc="Average over the time range")
@@ -52,7 +77,7 @@ b.table("Errors by workload",
         f"max(if({ERROR}, Timestamp, NULL)) AS last_error, substring(argMaxIf(Body, Timestamp, {ERROR}), 1, 200) AS last_message "
         f"FROM {LOGS} WHERE {TF} AND {SEL} GROUP BY source, workload HAVING errors + warnings > 0 ORDER BY errors DESC, warnings DESC LIMIT 50",
         0, y, w=24, h=9,
-        overrides=[{"matcher": {"id": "byName", "options": "errors"}, "properties": [
+        overrides=DRILL + [{"matcher": {"id": "byName", "options": "errors"}, "properties": [
             {"id": "custom.cellOptions", "value": {"type": "color-text"}}, {"id": "thresholds", "value": red_above(1)}]},
             {"matcher": {"id": "byName", "options": "last_message"}, "properties": [{"id": "custom.width", "value": 600}]}])
 y += 9
