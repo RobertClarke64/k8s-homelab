@@ -13,6 +13,10 @@ spec:
     image:
       repository: {{ .Values.keeper.image.repository }}
       tag: {{ .Values.keeper.image.tag | quote }}
+    {{- with .Values.keeper.resources }}
+    resources:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
   dataVolumeClaimSpec:
     storageClassName: {{ .Values.keeper.storageClass }}
     accessModes:

@@ -49,6 +49,15 @@ keeper:
     tag: 26.11.17.11
   # One replica: with a single worker node, more would share its disk and add no redundancy
   replicas: 1
+  # These replace the operator's defaults, whose CPU is kept. Memory requests are about the week's 95th-percentile use,
+  # limits twice the 99th or 1.5x the peak, whichever is higher
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
   storageClass: local-path
   storage: 5Gi
 

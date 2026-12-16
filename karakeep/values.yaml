@@ -71,6 +71,12 @@ karakeep:
             - --hide-scrollbars
             - --disable-blink-features=AutomationControlled
             - --window-size=1440,900
+          # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
+          resources:
+            requests:
+              memory: 512Mi
+            limits:
+              memory: 1024Mi
 
   meilisearch:
     persistence:

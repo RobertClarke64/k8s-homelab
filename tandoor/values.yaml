@@ -40,6 +40,15 @@ tandoor-recipes:
                   name: tandoor-cluster-app
                   key: password
                   expandObjectName: false
+            # These replace TrueCharts' defaults, whose CPU is kept. Memory requests are about the week's 95th-percentile
+            # use, limits twice the 99th or 1.5x the peak, whichever is higher
+            resources:
+              requests:
+                cpu: 75m
+                memory: 1024Mi
+              limits:
+                cpu: 1500m
+                memory: 2048Mi
 
   # The database is the cluster below, so TrueCharts' own, and its wait for it, are off. The user and database names in
   # depconfig still apply

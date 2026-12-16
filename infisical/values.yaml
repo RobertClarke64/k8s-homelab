@@ -13,6 +13,16 @@ infisical:
   name: infisical
   fullnameOverride: ""
 
+  infisical:
+    # One replica: with a single worker node, a second shares its failures and adds no redundancy
+    replicaCount: 1
+    # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
+    resources:
+      requests:
+        memory: 768Mi
+      limits:
+        memory: 1536Mi
+
   ingress:
     enabled: false
     nginx:
