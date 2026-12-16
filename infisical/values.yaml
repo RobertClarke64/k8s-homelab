@@ -46,6 +46,7 @@ cluster:
       enabled: true
       prometheusRule:
         enabled: false
+    imageName: ghcr.io/cloudnative-pg/postgresql:16.11-202511170807-system-bullseye
     instances: 1
     storage:
       storageClass: unraid-nfs-fast
