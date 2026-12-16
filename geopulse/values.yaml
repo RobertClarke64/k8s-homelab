@@ -70,7 +70,7 @@ cluster:
       enabled: true
       prometheusRule:
         enabled: false
-    imageName: ghcr.io/cloudnative-pg/postgis:16-3.4-86
+    imageName: ghcr.io/cloudnative-pg/postgis:16.16-3.7.0-202612141012-standard-trixie
     instances: 1
     storage:
       storageClass: unraid-nfs-fast
