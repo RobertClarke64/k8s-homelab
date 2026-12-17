@@ -28,7 +28,6 @@ controllers:
           tag: 4.0.1
           pullPolicy: IfNotPresent
         env:
-          MONGODB_URL: mongodb://dvinyl-mongo:27017/dvinyl
           VINYL_PORT: 3099
           PROD: true
 
@@ -42,43 +41,12 @@ controllers:
           limits:
             memory: 512Mi
 
-  mongo:
-    type: statefulset
-    strategy: RollingUpdate
-    rollingUpdate:
-      unavailable: 0
-      surge: 1
-    pod:
-      securityContext:
-        runAsUser: 1000
-        runAsGroup: 1000
-      # dvinyl's database
-      priorityClassName: homelab-critical
-    containers:
-      mongo:
-        image:
-          repository: mongo
-          tag: 9.0.9
-          pullPolicy: IfNotPresent
-        # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
-        resources:
-          requests:
-            memory: 192Mi
-          limits:
-            memory: 512Mi
-
-
 service:
   main:
     controller: main
     ports:
       http:
         port: 3099
-  mongo:
-    controller: mongo
-    ports:
-      http:
-        port: 27017
 
 persistence:
   uploads:
@@ -100,14 +68,4 @@ persistence:
       main:
         main:
           - path: /app/data
-            readOnly: false
-  mongo:
-    type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    size: 10Gi
-    storageClass: unraid-nfs-fast
-    advancedMounts:
-      mongo:
-        mongo:
-          - path: /data/db
             readOnly: false
