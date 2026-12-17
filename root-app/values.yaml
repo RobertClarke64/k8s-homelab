@@ -63,7 +63,8 @@ applications:
       - ServerSideApply=true
   fluxer: {}
   geopulse: {}
-  immich: {}
+  immich:
+    skipSchemaValidation: true
   infisical:
     extraSyncOptions:
       - RespectIgnoreDifferences=true

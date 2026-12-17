@@ -15,8 +15,8 @@ spec:
     {{- with $value.chart }}
     chart: {{ . }}
     {{- end }}
-    {{- if or $value.valueFiles $value.valuesObject }}
     helm:
+      skipSchemaValidation: {{ default false $value.skipSchemaValidation }}
       {{- range $value.valueFiles }}
       valueFiles:
         - {{ . }}
@@ -25,7 +25,6 @@ spec:
       valuesObject:
         {{ toYaml . | nindent 8 }}
       {{- end }}
-    {{- end }}
   destination:
     server: https://kubernetes.default.svc
     namespace: {{ $value.namespace | default $key}}
