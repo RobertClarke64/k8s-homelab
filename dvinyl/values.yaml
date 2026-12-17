@@ -91,6 +91,16 @@ persistence:
         main:
           - path: /app/public/uploads
             readOnly: false
+  data:
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    size: 10Gi
+    storageClass: unraid-nfs-fast
+    advancedMounts:
+      main:
+        main:
+          - path: /app/data
+            readOnly: false
   mongo:
     type: persistentVolumeClaim
     accessMode: ReadWriteOnce
