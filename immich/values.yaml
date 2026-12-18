@@ -138,7 +138,7 @@ immich:
     persistence:
       cache:
         type: persistentVolumeClaim
-        storageClass: unraid-nfs-named
+        storageClass: local-path
         size: 10Gi
         accessMode: ReadWriteMany
 
