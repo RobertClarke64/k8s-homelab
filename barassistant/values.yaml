@@ -220,7 +220,7 @@ saltrim:
   image:
     repository: barassistant/salt-rim
     pullPolicy: IfNotPresent
-    tag: "5.15.0"
+    tag: "5.15.1"
 
   env:
     - name: API_URL
