@@ -13,7 +13,7 @@ clickhouse-operator-helm:
 clickhouse:
   image:
     repository: docker.io/clickhouse/clickhouse-server
-    tag: 26.11.17.11-alpine
+    tag: 26.11.24.18-alpine
   replicas: 1
   shards: 1
   # Without these the operator applies its default of 512Mi, which leaves ClickHouse re-reading
