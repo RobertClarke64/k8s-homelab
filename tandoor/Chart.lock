@@ -1,9 +1,9 @@
 dependencies:
 - name: tandoor-recipes
   repository: oci://oci.trueforge.org/truecharts
-  version: 23.0.3
+  version: 23.2.0
 - name: cluster
   repository: https://cloudnative-pg.github.io/charts
   version: 0.9.0
-digest: sha256:936e8da714c40b28591638bfaec7bb80c02d122b5e385de6e8e13180f4740df8
-generated: "2026-12-14T22:35:52.574076Z"
+digest: sha256:475a0587960cf541adc5cf8fb727089677a0aa3214f92682c3bef9bbd61a8105
+generated: "2026-12-15T16:38:10.861843194Z"
