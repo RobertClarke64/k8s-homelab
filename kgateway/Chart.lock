@@ -1,9 +1,9 @@
 dependencies:
 - name: kgateway-crds
   repository: oci://cr.kgateway.dev/kgateway-dev/charts
-  version: v2.5.2
+  version: v2.5.3
 - name: kgateway
   repository: oci://cr.kgateway.dev/kgateway-dev/charts
   version: v2.5.2
-digest: sha256:2e9bad56d181ce7a48f265133db63337f094d0e9127c3e0f607b9d7149006586
-generated: "2026-11-20T19:52:38.404210473Z"
+digest: sha256:db1a64017e69316672ef95f610ea74fb52b7e9f1d7b321142a437b391f4a6920
+generated: "2026-12-17T19:39:29.605234997Z"
