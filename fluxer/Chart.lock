@@ -1,6 +1,6 @@
 dependencies:
 - name: fluxer
   repository: oci://ghcr.io/fluxerapp/charts
-  version: 2026.1218.161330
-digest: sha256:2859a2f5206bd30e0d2bc9d90e1dd819c0346ef0d9db5bf4b7949813eae069d1
-generated: "2026-12-18T17:36:29.558275704Z"
+  version: 2026.1218.211118
+digest: sha256:07ae92914c8def522cb0333978f4cd2332a9231f5813586ddb361b3726b78407
+generated: "2026-12-18T21:46:59.163041861Z"
