@@ -140,7 +140,7 @@ immich:
         type: persistentVolumeClaim
         storageClass: local-path
         size: 10Gi
-        accessMode: ReadWriteMany
+        accessMode: ReadWriteOnce
 
 cluster:
   cluster:
