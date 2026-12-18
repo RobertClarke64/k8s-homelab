@@ -33,5 +33,9 @@ spec:
       backendRefs:
         - name: {{ $fullName }}-frontend
           port: {{ $svcPort }}
+      # Envoy's default 15s route timeout cut off slow requests, which the frontend reported as a lost connection.
+      # Matches the 60 minutes the frontend's nginx allows the backend
+      timeouts:
+        request: 1h
     {{- end }}
 {{- end }}
