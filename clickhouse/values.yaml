@@ -46,7 +46,7 @@ clickhouse:
 keeper:
   image:
     repository: docker.io/clickhouse/clickhouse-keeper
-    tag: 26.11.17.11
+    tag: 26.11.24.18
   # One replica: with a single worker node, more would share its disk and add no redundancy
   replicas: 1
   # These replace the operator's defaults, whose CPU is kept. Memory requests are about the week's 95th-percentile use,
