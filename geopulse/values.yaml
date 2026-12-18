@@ -12,8 +12,8 @@ httpRoute:
 geopulse:
   backend:
     image:
-      repository: tess1o/geopulse-backend
-      tag: "2.6.0-native-compat"
+      repository: robertclarke64/geopulse-backend
+      tag: "2.6.0-trip-heatmap-native-compat"
     # Memory requests are about the week's 95th-percentile use, limits twice the 99th or 1.5x the peak, whichever is higher
     resources:
       requests:
