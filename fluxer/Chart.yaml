@@ -5,5 +5,5 @@ type: application
 version: 0.1.0
 dependencies:
   - name: fluxer
-    version: 2026.1218.211118
+    version: 2026.1219.53529
     repository: oci://ghcr.io/fluxerapp/charts
