@@ -1,0 +1,9 @@
+apiVersion: v2
+name: tailscale
+description: A Helm chart for the Tailscale operator and a subnet router into the home network
+type: application
+version: 0.1.0
+dependencies:
+  - name: tailscale-operator
+    version: 1.106.6
+    repository: https://pkgs.tailscale.com/helmcharts

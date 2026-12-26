@@ -1,0 +1,14 @@
+tailscale-operator:
+  # The OAuth client comes from the operator-oauth Secret, which externalsecret.yaml creates
+  operatorConfig:
+    hostname: home-cluster-operator
+    priorityClassName: homelab-important
+
+subnetRouter:
+  hostname: home-subnet-router
+  # The /32s are more specific than a remote network's own 192.168.1.0/24, so the API server and Unraid stay reachable
+  # from networks whose addresses clash with home's
+  routes:
+    - 192.168.1.0/24
+    - 192.168.1.26/32
+    - 192.168.1.101/32

@@ -149,6 +149,10 @@ applications:
         name: tandoor-tandoor-recipes
         jsonPointers:
           - /spec/template/metadata/annotations/checksum~1secrets
+  # The subnet router's pod turns on IP forwarding from a privileged init container
+  tailscale:
+    extraNamespaceLabels:
+      pod-security.kubernetes.io/enforce: privileged
   trek: {}
   # loki: {}
   lubelogger: {}
