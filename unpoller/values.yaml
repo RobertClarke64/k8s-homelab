@@ -6,7 +6,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/unpoller/unpoller
-          tag: v5.12.0
+          tag: v5.14.0
           pullPolicy: IfNotPresent
         # Overrides for the example config the image ships as its default
         env:
