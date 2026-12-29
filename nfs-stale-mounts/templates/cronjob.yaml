@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nfs-stale-mounts
+data:
+  nfs-stale-mounts.sh: {{ .Files.Get "files/nfs-stale-mounts.sh" | toJson }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nfs-stale-mounts
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # The next run tries again
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          annotations:
+            checksum/script: {{ .Files.Get "files/nfs-stale-mounts.sh" | sha256sum }}
+        spec:
+          serviceAccountName: nfs-stale-mounts
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: nfs-stale-mounts
+              image: {{ .Values.image }}
+              command: ["bash", "/scripts/nfs-stale-mounts.sh"]
+              env:
+                - name: MIN_POD_AGE_MINUTES
+                  value: {{ .Values.minPodAgeMinutes | quote }}
+                - name: RECHECK_SECONDS
+                  value: {{ .Values.recheckSeconds | quote }}
+                - name: RESTART_BACKOFF_MINUTES
+                  value: {{ .Values.restartBackoffMinutes | quote }}
+                # Created by the job, which records in it when it last restarted a pod for each claim
+                - name: STATE_CONFIGMAP
+                  value: nfs-stale-mounts-restarts
+                - name: NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                # kubectl caches discovery data in its home directory
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: nfs-stale-mounts
+            - name: tmp
+              emptyDir: {}

@@ -1,0 +1,16 @@
+# Every 10 minutes. A NAS restart is rare, but until the pods are recreated their apps quietly fail to read and write
+schedule: "*/10 * * * *"
+
+# Kubelet works out volume stats about once a minute, so a pod younger than this may not have any yet
+minPodAgeMinutes: 15
+
+# How long to wait before checking a possibly stale volume again. Kubelet has no volume stats for a minute or so after
+# it restarts
+recheckSeconds: 120
+
+# A claim that's stale again this soon after the job restarted a pod for it is left alone, and the job fails
+restartBackoffMinutes: 120
+
+# kubectl, curl, jq and bash, matching the cluster's Kubernetes version
+# renovate: datasource=docker
+image: alpine/k8s:1.38.0

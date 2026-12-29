@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nfs-stale-mounts
+---
+# Reads each kubelet's volume stats and deletes pods with stale NFS volumes, in any namespace. nodes/stats is the
+# kubelet's /stats endpoints only, unlike nodes/proxy, which also allows exec into any pod
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nfs-stale-mounts
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "persistentvolumes"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["nodes/stats"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nfs-stale-mounts
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: nfs-stale-mounts
+subjects:
+  - kind: ServiceAccount
+    name: nfs-stale-mounts
+    namespace: {{ .Release.Namespace }}
+---
+# Records when the job last restarted a pod for each claim. The job creates the ConfigMap, so Argo CD doesn't reset it
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: nfs-stale-mounts
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["nfs-stale-mounts-restarts"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nfs-stale-mounts
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: nfs-stale-mounts
+subjects:
+  - kind: ServiceAccount
+    name: nfs-stale-mounts
+    namespace: {{ .Release.Namespace }}

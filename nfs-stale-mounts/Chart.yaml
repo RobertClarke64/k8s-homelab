@@ -1,0 +1,5 @@
+apiVersion: v2
+name: nfs-stale-mounts
+description: Restarts pods whose NFS volumes went stale, as user-share volumes do when the NAS restarts
+type: application
+version: 0.1.0
