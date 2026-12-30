@@ -1,6 +1,6 @@
 dependencies:
 - name: clickhouse-operator-helm
   repository: oci://ghcr.io/clickhouse
-  version: 0.0.9
-digest: sha256:8988cfa6e99cedc7104eec13674ffbf6de1ce5a8dd14e11613bf2b3a17a89f92
-generated: "2026-12-11T20:24:44.346951Z"
+  version: 0.0.10
+digest: sha256:81a6424b5d07d2117773956100e3e01b46a99474172a7cbe01a945362799bbe8
+generated: "2026-12-30T07:46:16.285768322Z"
