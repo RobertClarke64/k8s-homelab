@@ -1,9 +1,9 @@
 dependencies:
 - name: grafana
   repository: https://grafana-community.github.io/helm-charts
-  version: 15.7.0
+  version: 15.9.0
 - name: grafana-operator
   repository: oci://ghcr.io/grafana/helm-charts
   version: 5.26.0
-digest: sha256:59e81f7a2295b7a54ffefcaa53b327f8b14a858eb235bfc06f840e7c733ed3e7
-generated: "2026-12-26T17:58:34.272044567Z"
+digest: sha256:7c6935b2543f409edabfe57723fd06bbb3b0ae82acf0862bcca955b888cc18c0
+generated: "2026-12-31T18:34:25.860010034Z"
